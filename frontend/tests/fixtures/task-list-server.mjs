@@ -9,6 +9,15 @@ const dist=resolve(fileURLToPath(new URL('../../dist/',import.meta.url)));
 const material=(name,shortage,size=400,id=1)=>({productId:id,productName:name,materialCode:`QA-${id}`,baseUnit:'个',targetQuantity:200000,completedQuantity:200000-shortage,progressPercent:42.35,issuedQuantity:200000-shortage,returnedQuantity:0,shortageQuantity:shortage,shortageCartonSize:size,unknownQuantityCount:0,materialTarget:true,batches:[]});
 const output=(percent)=>({productId:10,productName:'关节饮',materialCode:'QA-F',baseUnit:'盒',quantityBasis:'BOX',targetQuantity:20000,receivedQuantity:1000,progressPercent:5,productionPercent:percent,unknownQuantityCount:0,provisional:true,movements:[]});
 const task=(id,name,targets,percent=18.7)=>({id,name,productId:10,productName:'关节饮',targetQuantity:200000,plannedDate:'2026-10-20',batchNo:`QA-${id}`,status:'IN_PROGRESS',completedQuantity:50000,progressPercent:42.35,issueMovementCount:0,returnMovementCount:0,movements:[],targets,output:output(percent),createdAt:'2026-10-20T00:00:00Z',updatedAt:'2026-10-20T00:00:00Z'});
+const completed=(id,name,time,primaryMaterialName,netIssuedQuantity,productionPercent)=>{
+  const value=task(id,name,[material(primaryMaterialName,0)]);
+  value.status='COMPLETED';
+  value.endDate=time.slice(0,10);
+  value.updatedAt=time;
+  value.output={...value.output,primaryMaterialProductId:1,primaryMaterialName,primaryMaterialUnit:'个',netIssuedQuantity,productionPercent,provisional:false};
+  value.movements=[{id:id*10,direction:'PRODUCTION_TO_WAREHOUSE',returnMovement:false,status:'ACTIVE',movementTime:time,totalCartons:1,totalQuantity:100,productNames:[value.output.productName],unknownQuantityCount:0,items:[]}];
+  return value;
+};
 const tasks=[
   task(1,'关节饮 · 十月生产计划',[material('小绿芯铁',116000,5000),material('关节饮外盒',3800,400,2),material('封口标签',3600,null,3),material('内托',800,400,4),material('装箱贴纸',1600,600,5)]),
   task(2,'小绿芯 · 补充生产任务',[material('外盒',3600,400)],0),
@@ -20,6 +29,8 @@ const tasks=[
   {...task(8,'待找货预告',[material('预告主料',100,400,1),material('预告外盒',100,400,2)]),status:'PREVIEW'},
   {...task(9,'已找齐预告',[{...material('已找到主料',100),found:true}]),status:'PREVIEW'},
   {...task(10,'无物料预告',[]),status:'PREVIEW'},
+  completed(11,'小绿芯第六批生产','2026-10-25T16:30:00Z','小绿芯主料',68400,94.5),
+  completed(12,'关节饮第七批生产','2026-10-24T14:10:00Z','关节饮主料',72000,100),
 ];
 const packed=(cartons,boxes='0',units='0',fraction=null,pallets=null,palletCartons=null)=>({cartons,boxes,units,fraction,pallets,palletCartons});
 const forecast=(expected,received,remaining,progressPercent,excess=null)=>({status:'READY',messages:[],knownReceivedQuantity:'55440',expected,received,remaining,excess,progressPercent,receivedIncomplete:false});
@@ -30,6 +41,9 @@ tasks[1].output={...tasks[0].output,productName:'小绿芯',cartonsPerPallet:2};
 tasks[2].forecast=forecast(packed('10'),packed('0'),packed('10'),0);
 tasks[3].forecast={...forecast(packed('100'),packed('84'),null,null),status:'NEEDS_REVIEW',receivedIncomplete:true};
 tasks[5].forecast=forecast(packed('100'),packed('100'),packed('0'),100);
+tasks[5].endDate='2026-10-18';
+tasks[5].output={...tasks[5].output,primaryMaterialProductId:1,primaryMaterialName:'九月主料',primaryMaterialUnit:'个',netIssuedQuantity:120000};
+tasks[5].movements=[{id:60,direction:'PRODUCTION_TO_WAREHOUSE',returnMovement:false,status:'ACTIVE',movementTime:'2026-10-18T09:20:00Z',totalCartons:1,totalQuantity:100,productNames:['关节饮'],unknownQuantityCount:0,items:[]}];
 const products=[{id:10,name:'关节饮',materialCode:'QA-F',baseUnit:'个',movementDirection:'PRODUCTION_TO_WAREHOUSE',active:true,boxPackings:[{boxesPerCarton:22,unitsPerBox:30,cartonsPerPallet:40}],cartonSpecs:[],materialBatches:[]},...tasks[0].targets.map(t=>({id:t.productId,name:t.productName,materialCode:t.materialCode,baseUnit:'个',movementDirection:'WAREHOUSE_TO_PRODUCTION',active:true,cartonSpecs:[],materialBatches:[],boxPackings:[]}))];
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml'};
 createServer(async(req,res)=>{
