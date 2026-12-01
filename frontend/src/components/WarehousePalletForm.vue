@@ -25,6 +25,8 @@ const busy=ref(false),message=ref('');
 const area=computed(()=>props.areas.find(a=>a.id===areaId.value));
 const lanes=computed(()=>areaLanes(area.value));
 const customPosition=ref(false);
+const quantityUnits=['个','盒','箱'];
+function legacyUnitOptions(unit:string){return unit&&!quantityUnits.includes(unit)?[unit]:[]}
 const positionStart=computed(()=>area.value?.kind==='RACK'?rackStart(area.value.name):1);
 const rackPositions=computed(()=>Array.from({length:rackEnd-positionStart.value+1},(_,index)=>positionStart.value+index));
 const occupiedPallet=computed(()=>props.pallets.find(p=>p.id!==activePallet.value?.id&&p.areaId===areaId.value&&p.lane===lane.value&&p.position===position.value));
@@ -45,7 +47,8 @@ function appendToExisting(){
 async function searchProducts(query:string,item:DraftItem){return productsApi.search(query,!!props.pallet,item.finished?'PRODUCTION_TO_WAREHOUSE':'WAREHOUSE_TO_PRODUCTION')}
 function changedProduct(item:DraftItem,selected?:Product){
   const p=selected||props.products.find(product=>product.id===item.productId);
-  item.productName=p?.name||'';item.unit=p?.baseUnit||'';
+  const baseUnit=p?.baseUnit||'';
+  item.productName=p?.name||'';item.unit=quantityUnits.includes(baseUnit)?baseUnit:'';
   const defaults=warehouseProductDefaults(p,item.finished===true);
   item.materialCodeOptions=defaults.materialCodeOptions;item.productionNumberOptions=defaults.productionNumberOptions;item.rawMaterialBatchOptions=defaults.rawMaterialBatchOptions;item.batchOptions=defaults.batchOptions;
   item.materialCode=defaults.materialCode;item.productionNumber=defaults.productionNumber;item.rawMaterialBatch=defaults.rawMaterialBatch;item.batch=defaults.batch;
@@ -105,6 +108,7 @@ async function save(continueEntry=false){
             <div v-if="item.rawMaterialBatchOptions.length>1" class="field"><label :for="`stock-material-batch-choice-${item.key}`">产品有多个物料批次，请选择</label><select :id="`stock-material-batch-choice-${item.key}`" class="select" :value="item.rawMaterialBatch" @change="item.rawMaterialBatch=($event.target as HTMLSelectElement).value"><option value="">选择物料批次…</option><option v-for="option in item.rawMaterialBatchOptions" :key="option" :value="option">{{option}}</option></select></div>
             <div class="field"><label :for="`stock-material-batch-${item.key}`">物料批次（可选）</label><input :id="`stock-material-batch-${item.key}`" v-model="item.rawMaterialBatch" class="input" maxlength="100" placeholder="填写黄标五位数的号码"></div>
           </template>
+          <div class="field"><label :for="`stock-unit-${item.key}`">数量单位（可选）</label><select :id="`stock-unit-${item.key}`" v-model="item.unit" class="select"><option value="">未知 / 不填写</option><option v-for="unit in quantityUnits" :key="unit" :value="unit">{{unit}}</option><option v-for="unit in legacyUnitOptions(item.unit)" :key="`legacy-${unit}`" :value="unit">{{unit}}（已有记录）</option></select></div>
           <div class="field"><label :for="`stock-quantity-${item.key}`">数量（可选）</label><input :id="`stock-quantity-${item.key}`" v-model.number="item.quantity" class="input" type="number" min="1" max="9007199254740991" step="1" placeholder="留空表示未知"></div>
         </template>
       </section>

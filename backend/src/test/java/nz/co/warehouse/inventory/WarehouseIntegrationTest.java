@@ -64,6 +64,15 @@ class WarehouseIntegrationTest {
         assertThat(saved.items().getFirst().materialCode()).isEqualTo("PALLET-SKU");
         assertThat(saved.items().getFirst().batch()).isEqualTo("BATCH-OVERRIDE");
     }
+    @Test void selectedProductsCanUseOptionalWarehouseSpecificUnitsForFinishedAndRawItems(){
+        var items=List.of(
+            new WarehouseService.ItemRequest(productId,null,40L,null,null,null,null,"个",null,null,null,null,null,false),
+            new WarehouseService.ItemRequest(secondProductId,null,20L,null,null,null,null,"盒",null,null,null,null,null,true),
+            new WarehouseService.ItemRequest(productId,null,10L,null,null,null,null,"箱",null,null,null,null,null,true),
+            new WarehouseService.ItemRequest(secondProductId,null,5L,null,null,null,null,"",null,null,null,null,null,false));
+        var saved=service.create(new WarehouseService.SaveRequest("TP-"+UUID.randomUUID(),rack.getId(),"LOWER",5,null,items,null));
+        assertThat(saved.items()).extracting(WarehouseService.ItemResponse::unit).containsExactly("个","盒","箱",null);
+    }
     @Test void rawBatchAndPhotoSurviveEditsAndRemovalHistory() throws Exception {
         var file=new org.springframework.mock.web.MockMultipartFile("file","sample.png","image/png",image());
         var photo=photos.upload(file);
