@@ -44,6 +44,24 @@ class TaskYieldIntegrationTest {
         return new ProductionTaskService.SaveRequest(null,null,LocalDate.now(),"TASK-LOT",null,
             List.of(new ProductionTaskService.TargetRequest(raw,quantity),new ProductionTaskService.TargetRequest(inner,5000)),output,null,"Yield task",null,28,units,basis,raw);
     }
+    @Test void defaultsPrimaryToFirstMaterialAndKeepsItWhenOutputIsUnlinked(){
+        var request=new ProductionTaskService.SaveRequest(null,null,LocalDate.now(),"TASK-LOT",null,
+            List.of(new ProductionTaskService.TargetRequest(raw,20000),new ProductionTaskService.TargetRequest(inner,5000)),output,null,"Yield task",null,28,1,ProductionTask.OutputQuantityBasis.UNIT,null);
+        var task=tasks.create(request);
+        assertThat(task.primaryMaterialProductId()).isEqualTo(raw);
+        assertThat(tasks.unlinkOutput(task.id()).primaryMaterialProductId()).isEqualTo(raw);
+    }
+    @Test void primaryCartonPalletProgressShowsCompletedAndCurrentPalletInTaskAndRecordList(){
+        String suffix=UUID.randomUUID().toString();
+        long palletMaterial=products.create(new ProductDtos.Request("Pallet-"+suffix,"PALLET-"+suffix,null,null,ProductUsage.WAREHOUSE_TO_PRODUCTION,1000,"个",false,List.of(1000),List.of(),List.of(new BoxPacking(20,50,40)),List.of(),List.of())).id();
+        var task=tasks.create(new ProductionTaskService.SaveRequest(null,null,LocalDate.now(),"PALLET-TASK",null,
+            List.of(new ProductionTaskService.TargetRequest(palletMaterial,500000),new ProductionTaskService.TargetRequest(inner,5000))));
+        var issue=movement(task.id(),palletMaterial,"PALLET-BATCH",370,0,null,0,1000,false);
+        var detail=tasks.detail(task.id());
+        assertThat(detail.primaryCartonsPerPallet()).isEqualTo(40);
+        var row=movements.search(LocalDate.now().minusDays(1),LocalDate.now().plusDays(1),MovementEnums.Direction.WAREHOUSE_TO_PRODUCTION,null,null,null,"PALLET-BATCH",0,20).content().stream().filter(x->x.id().equals(issue.id())).findFirst().orElseThrow();
+        assertThat(row.primaryPalletProgress()).isEqualTo("已发往车间 9 托，现在是第 10 托");
+    }
     MovementDtos.DetailResponse move(Long task,Long product,String batch,long quantity,boolean returned){
         return movement(task,product,batch,0,0,null,quantity,null,returned);
     }

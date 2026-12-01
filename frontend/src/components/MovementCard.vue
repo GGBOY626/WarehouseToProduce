@@ -36,6 +36,7 @@ async function saveLink(){
     <div class="record-heading">
       <span class="movement-direction"><span class="direction-icon" aria-hidden="true">{{ movement.direction === 'WAREHOUSE_TO_PRODUCTION' ? '↗' : '↙' }}</span>{{ directionLabel(movement.direction) }}<span class="direction-kind">{{ movement.returnMovement ? '退回' : movement.direction === 'WAREHOUSE_TO_PRODUCTION' ? '出库' : '入库' }}</span></span>
       <span v-if="movement.direction==='PRODUCTION_TO_WAREHOUSE'&&!movement.returnMovement&&movement.palletNo!=null" class="pallet-tag">PALLET NO: {{ palletLabel(movement) }}</span>
+      <span v-if="movement.primaryPalletProgress" class="pallet-tag">{{movement.primaryPalletProgress}}</span>
       <time :datetime="movement.movementTime">{{ showDate ? showDateTime(movement.movementTime) : showTime(movement.movementTime) }}</time>
     </div>
     <div class="movement-items">

@@ -65,7 +65,7 @@ public final class MovementDtos {
                                  boolean hasIssues,boolean missingPhoto,Instant createdAt,Instant updatedAt,List<ListItemResponse> materials) {}
     public record ListResponse(Long id,String recordNo,MovementEnums.Direction direction,Instant movementTime,
                                String senderName,String receiverName,boolean returnMovement,boolean finished,int totalCartons,long totalQuantity,MovementEnums.Status status,
-                               List<String> productNames,int itemCount,int photoCount,boolean hasIssues,boolean hasUnknownQuantity,List<ListItemResponse> items,Long productionTaskId,String productionTaskName,Integer palletNo,Integer palletCount) {}
+                               List<String> productNames,int itemCount,int photoCount,boolean hasIssues,boolean hasUnknownQuantity,List<ListItemResponse> items,Long productionTaskId,String productionTaskName,Integer palletNo,Integer palletCount,String primaryPalletProgress) {}
     // batchNo remains the material code; per-item materialBatch takes precedence over the legacy header.
     public record ListItemResponse(Long id,String productName,String materialCode,String sku,String materialBatch,String baseUnit,
                                    long fullCartons,long looseUnits,Long totalQuantity,boolean quantityUnknown,long tailCartons,long totalCartons,long unknownItemCount,List<MaterialQuantity.Packaging> packaging,String subBatch,Long totalBoxes) {}
@@ -85,10 +85,11 @@ public final class MovementDtos {
         boolean issues=items.stream().anyMatch(i->!i.issues().isEmpty());
         return new DetailResponse(m.getId(),m.getRecordNo(),m.getDirection(),m.getMovementTime(),m.getSenderPerson().getId(),m.getSenderNameSnapshot(),m.getReceiverPerson().getId(),m.getReceiverNameSnapshot(),m.getManufactureLot(),m.isReturnMovement(),m.isFinished(),m.getProductionTask()==null?null:m.getProductionTask().getId(),m.getProductionTask()==null?null:m.getProductionTask().displayName(),m.getPalletNo(),m.getPalletCount(),m.getTotalCartons(),m.getRemarks(),m.getStatus(),m.getVoidReason(),m.getVoidedAt(),items,photos,issues,photos.isEmpty(),m.getCreatedAt(),m.getUpdatedAt(),materialSummaries(m));
     }
-    static ListResponse summary(Movement m) {
+    static ListResponse summary(Movement m) { return summary(m,null); }
+    static ListResponse summary(Movement m,String primaryPalletProgress) {
         long totalQuantity=m.getItems().stream().map(MovementItem::getTotalUnits).filter(Objects::nonNull).mapToLong(Long::longValue).sum();
         return new ListResponse(m.getId(),m.getRecordNo(),m.getDirection(),m.getMovementTime(),m.getSenderNameSnapshot(),m.getReceiverNameSnapshot(),m.isReturnMovement(),m.isFinished(),m.getTotalCartons(),totalQuantity,m.getStatus(),m.getItems().stream().map(MovementItem::getProductNameSnapshot).distinct().limit(3).toList(),m.getItems().size(),m.getPhotos().size(),m.getItems().stream().anyMatch(i->!i.getIssues().isEmpty()),m.getItems().stream().anyMatch(MovementItem::isQuantityUnknown),
-                materialSummaries(m),m.getProductionTask()==null?null:m.getProductionTask().getId(),m.getProductionTask()==null?null:m.getProductionTask().displayName(),m.getPalletNo(),m.getPalletCount());
+                materialSummaries(m),m.getProductionTask()==null?null:m.getProductionTask().getId(),m.getProductionTask()==null?null:m.getProductionTask().displayName(),m.getPalletNo(),m.getPalletCount(),primaryPalletProgress);
     }
     private static List<ListItemResponse> materialSummaries(Movement m){
         return MaterialQuantity.group(m.getItems()).values().stream().map(items->{

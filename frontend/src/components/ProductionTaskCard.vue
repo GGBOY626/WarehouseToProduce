@@ -18,6 +18,19 @@ const warnings = computed(() => taskWarnings(props.task));
 // Keep the list's existing eligibility and precision for production progress.
 const productionPercent = computed(() => props.task.output?.quantityBasis ? props.task.output.productionPercent : null);
 const issued = computed(() => taskIssuedMaterials(props.task));
+const primaryPalletProgress = computed(() => {
+  const size = props.task.primaryCartonsPerPallet;
+  const productId = props.task.primaryMaterialProductId;
+  if (!size || !productId) return null;
+  const cartons = props.task.movements.filter(m=>m.status==='ACTIVE').reduce((sum,m)=>{
+    const count=m.items.filter(item=>item.productId===productId).reduce((total,item)=>total+item.totalCartons,0);
+    return sum+(m.direction==='WAREHOUSE_TO_PRODUCTION'?count:m.direction==='PRODUCTION_TO_WAREHOUSE'&&m.returnMovement?-count:0);
+  },0);
+  const net = Math.max(0,cartons);
+  const full = Math.floor(net / size);
+  const current = full + 1;
+  return `已发往车间 ${full} 托，现在是第 ${current} 托`;
+});
 const hasInboundMovement = computed(() => props.task.movements.some(movement => movement.status === 'ACTIVE' && movement.direction === 'PRODUCTION_TO_WAREHOUSE'));
 const visiblePhotos = computed(() => (props.task.photos || []).slice(0, 4));
 const hiddenPhotoCount = computed(() => Math.max(0, (props.task.photos?.length || 0) - visiblePhotos.value.length));
@@ -67,7 +80,7 @@ const photoLightbox = ref<InstanceType<typeof PhotoLightbox>>();
 
     <FinishedReceiptSummary :task="task" />
     <section class="issued-panel" :aria-labelledby="`issued-title-${task.id}`">
-      <h4 :id="`issued-title-${task.id}`">已发往车间 <strong>{{ issued.cartons.toLocaleString() }} 箱</strong></h4>
+      <h4 :id="`issued-title-${task.id}`">已发往车间 <strong>{{ issued.cartons.toLocaleString() }} 箱</strong><small v-if="primaryPalletProgress"> · {{primaryPalletProgress}}</small></h4>
       <ul v-if="issued.materials.length" class="issued-list">
         <li v-for="item in issued.materials" :key="item.productId">
           <span>{{ item.name }}<small v-if="item.materialBatches.length" class="issued-batches"> · 批次 {{item.materialBatches.join(' / ')}}</small></span>

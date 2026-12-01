@@ -29,11 +29,11 @@ const packagingEnabled = ref(!props.task?.output || !!props.task.output.boxesPer
 const boxesPerCarton = ref<number | undefined>(props.task?.output?.boxesPerCarton ?? undefined);
 const unitsPerBox = ref<number | undefined>(props.task?.output?.unitsPerBox ?? undefined);
 const quantityBasis = ref<'BOX' | 'UNIT'>(props.task?.output?.quantityBasis || 'UNIT');
-const primaryId = ref<number | undefined>(props.task?.output?.primaryMaterialProductId ?? undefined);
+const primaryId = ref<number | undefined>(props.task?.output?.primaryMaterialProductId ?? props.task?.primaryMaterialProductId ?? undefined);
 const cartonsPerPallet = ref<number | undefined>(props.task?.output?.cartonsPerPallet ?? undefined);
 const outputPackings = ref<BoxPacking[]>([]), packingChoice = ref('');
 function choosePacking(){const p=outputPackings.value[Number(packingChoice.value)];if(p){boxesPerCarton.value=p.boxesPerCarton;unitsPerBox.value=p.unitsPerBox;cartonsPerPallet.value=p.cartonsPerPallet??undefined;}}
-const primary = computed(() => form.value.targets.find(t => t.productId === primaryId.value));
+const primary = computed(() => form.value.targets.find(t => t.productId === primaryId.value) || form.value.targets.find(t => t.productId));
 const hasReceipts = computed(() => !!props.task?.movements.some(m => m.direction === 'PRODUCTION_TO_WAREHOUSE' && !m.returnMovement));
 const packagingLocked = computed(() => hasReceipts.value && !!props.task?.output?.boxesPerCarton);
 const saving = ref(false), message = ref("");
@@ -154,7 +154,7 @@ async function save(asPreview = false) {
     const payload = { ...form.value, plannedQuantity: form.value.plannedQuantity === '' ? null : form.value.plannedQuantity, outputProductId: outputEnabled.value ? outputProductId.value : null,
       targetOutputQuantity: outputEnabled.value && !packed ? outputQuantity.value : null,
       outputBoxesPerCarton: packed ? boxesPerCarton.value : null, outputUnitsPerBox: packed ? unitsPerBox.value : null,
-      outputQuantityBasis: packed ? quantityBasis.value : null, primaryMaterialProductId: packed ? primaryId.value : null,
+      outputQuantityBasis: packed ? quantityBasis.value : null, primaryMaterialProductId: props.task?.status === 'COMPLETED' ? primaryId.value ?? null : primary.value?.productId ?? null,
       outputCartonsPerPallet: packed && cartonsPerPallet.value ? cartonsPerPallet.value : null,
       outputMaterialBatches: outputMaterialBatches.value, outputMaterialCodes: outputMaterialCodes.value, outputProductionNumbers: outputProductionNumbers.value,
       targets: targets.map(t => ({ productId: t.productId, targetQuantity: t.targetQuantity, materialBatches:t.materialBatches, materialCodes:t.materialCodes, productionNumbers:t.productionNumbers })) };
@@ -193,6 +193,7 @@ async function save(asPreview = false) {
         <button type="button" class="btn btn-secondary" :disabled="form.targets.length === 1" :aria-label="`移除物料 ${index + 1}`" @click="form.targets.splice(index, 1)">移除</button>
       </div>
       <button type="button" class="btn btn-secondary" @click="form.targets.push(newTarget())">＋ 添加所需物料</button>
+      <p class="hint">主料默认是物料1：{{ primary?.productName || '请先选择物料1' }}（{{ primary?.baseUnit || '单位待定' }}）。主料每托箱数在产品管理的包装规格中设置；将常用规格设为默认规格。</p>
       <label class="output-choice"><input type="checkbox" v-model="outputEnabled" :disabled="hasReceipts" /> 关联成品（车间 → 仓库，可稍后设置）</label>
       <div v-if="outputEnabled" class="output-plan">
         <fieldset :disabled="hasReceipts">
@@ -204,7 +205,6 @@ async function save(asPreview = false) {
         <label v-if="task?.output && !task.output.boxesPerCarton" class="output-choice"><input type="checkbox" v-model="packagingEnabled" /> 补充包装换算和生产完成度</label>
         <fieldset v-if="packagingEnabled" :disabled="packagingLocked">
           <label v-if="outputPackings.length>1" class="field"><span>使用成品包装规格</span><select class="select" v-model="packingChoice" @change="choosePacking"><option value="" disabled>选择规格或在下方手动填写</option><option v-for="(p,index) in outputPackings" :key="index" :value="String(index)">{{p.boxesPerCarton}} 盒/箱 × {{p.unitsPerBox}} {{outputUnit}}/盒{{p.cartonsPerPallet ? ` · ${p.cartonsPerPallet} 箱/托盘` : ''}}</option></select></label>
-          <label class="field"><span>计算完成度的主料 *</span><select class="select" v-model="primaryId" required><option :value="undefined">请选择，例如轻体粉</option><option v-for="target in form.targets.filter(t => t.productId)" :key="target.key" :value="target.productId">{{ target.productName }}（{{ target.baseUnit }}）</option></select></label>
           <div class="grid-2">
             <label class="field"><span>每箱装几盒 *</span><input class="input" type="number" min="1" step="1" required v-model.number="boxesPerCarton" placeholder="例如 28" /></label>
             <label class="field"><span>每盒成品数量 *（按盒登记时填写实际内装数）</span><input class="input" type="number" min="1" step="1" required v-model.number="unitsPerBox" placeholder="例如 30" /></label>

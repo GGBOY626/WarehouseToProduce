@@ -208,6 +208,10 @@ export interface ProductionTask {
   targets: ProductionTaskTarget[];
   output?: ProductionTaskOutput;
   photos?: Photo[];
+  primaryMaterialProductId?: number | null;
+  primaryMaterialName?: string | null;
+  primaryMaterialUnit?: string | null;
+  primaryCartonsPerPallet?: number | null;
 }
 export interface ProductionDailyReport {
   id: number; taskId: number; reportDate: string; productName: string;
@@ -266,6 +270,7 @@ export interface MovementSummary {
   photoCount: number;
   hasIssues: boolean;
   hasUnknownQuantity: boolean;
+  primaryPalletProgress?: string | null;
   items: MovementListItem[];
 }
 export interface MovementPage {

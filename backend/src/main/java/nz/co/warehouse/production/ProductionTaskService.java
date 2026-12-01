@@ -82,7 +82,7 @@ public class ProductionTaskService {
                            int issueMovementCount,int returnMovementCount,List<MovementResponse> movements,Instant createdAt,Instant updatedAt,
                            List<TargetResponse> targets,OutputResponse output,String name,FinishedReceiptForecast forecast,
                            String orderNo,String feishuNo,Long plannedQuantity,String productBatch,LocalDate startDate,LocalDate endDate,
-                           List<PhotoResponse> photos) {}
+                           List<PhotoResponse> photos,Long primaryMaterialProductId,String primaryMaterialName,String primaryMaterialUnit,Integer primaryCartonsPerPallet) {}
     public record PhotoResponse(Long id,String url,String originalName,String mimeType,long fileSize,int width,int height,Instant createdAt) {}
     public record OutputResponse(Long productId,String productName,String materialCode,String baseUnit,long targetQuantity,
                                  long receivedQuantity,int progressPercent,int unknownQuantityCount,String materialBatch,
@@ -117,7 +117,7 @@ public class ProductionTaskService {
         task.setOutputProduct(null);task.setOutputMaterialBatch(null);task.getOutputMaterialBatches().clear();
         task.getOutputMaterialCodes().clear();task.getOutputProductionNumbers().clear();task.setTargetOutputQuantity(null);
         task.setOutputBoxesPerCarton(null);task.setOutputUnitsPerBox(null);task.setOutputQuantityBasis(null);
-        task.setOutputCartonsPerPallet(null);task.setPrimaryMaterial(null);
+        task.setOutputCartonsPerPallet(null);
         return response(task);
     }
     @Transactional public void delete(long id){
@@ -281,10 +281,13 @@ public class ProductionTaskService {
             target.getMaterialCodes().clear();if(selected.materialCodes()!=null)selected.materialCodes().stream().filter(Objects::nonNull).map(String::trim).filter(s->!s.isEmpty()).forEach(target.getMaterialCodes()::add);
             target.getProductionNumbers().clear();if(selected.productionNumbers()!=null)selected.productionNumbers().stream().filter(Objects::nonNull).map(String::trim).filter(s->!s.isEmpty()).forEach(target.getProductionNumbers()::add);
         }
-        boolean configured=r.outputBoxesPerCarton()!=null||r.outputUnitsPerBox()!=null||r.outputQuantityBasis()!=null||r.primaryMaterialProductId()!=null;
-        if(configured&&(r.outputProductId()==null||r.outputBoxesPerCarton()==null||r.outputBoxesPerCarton()<=0||r.outputUnitsPerBox()==null||r.outputUnitsPerBox()<=0||r.outputQuantityBasis()==null||r.primaryMaterialProductId()==null))
-            throw BusinessException.badRequest("TASK_PACKAGING_REQUIRED","请填写成品、每箱盒数、每盒数量、入库计量口径及主料。");
-        Product primary=configured?products.getAny(r.primaryMaterialProductId()).canonical():null;
+        boolean configured=r.outputBoxesPerCarton()!=null||r.outputUnitsPerBox()!=null||r.outputQuantityBasis()!=null;
+        if(configured&&(r.outputProductId()==null||r.outputBoxesPerCarton()==null||r.outputBoxesPerCarton()<=0||r.outputUnitsPerBox()==null||r.outputUnitsPerBox()<=0||r.outputQuantityBasis()==null))
+            throw BusinessException.badRequest("TASK_PACKAGING_REQUIRED","请填写成品、每箱盒数、每盒数量及入库计量口径。");
+        Long primaryId=r.primaryMaterialProductId();
+        if(primaryId==null&&t.getPrimaryMaterial()!=null)primaryId=t.getPrimaryMaterial().canonicalId();
+        if(primaryId==null&&t.getStatus()!=ProductionTask.Status.COMPLETED)primaryId=updated.getFirst().getProduct().canonicalId();
+        Product primary=primaryId==null?null:products.getAny(primaryId).canonical();
         if(r.outputCartonsPerPallet()!=null&&(!configured||r.outputCartonsPerPallet()<=0))
             throw BusinessException.badRequest("TASK_PALLET_INVALID","请先配置成品箱规，每托盘箱数必须为正整数。");
         if(primary!=null&&(primary.isQuantityUnknown()||updated.stream().noneMatch(x->x.getProduct().canonicalId().equals(primary.getId()))))
@@ -403,7 +406,7 @@ public class ProductionTaskService {
         TargetResponse primary=t.getPrimaryMaterial()==null?null:targets.stream().filter(x->x.productId().equals(t.getPrimaryMaterial().canonicalId())).findFirst().orElse(null);
         BigDecimal produced=t.getOutputQuantityBasis()==null?null:BigDecimal.valueOf(received).multiply(BigDecimal.valueOf(t.getOutputQuantityBasis()==ProductionTask.OutputQuantityBasis.BOX?t.getOutputUnitsPerBox():1));
         BigDecimal boxes=produced==null?null:produced.divide(BigDecimal.valueOf(t.getOutputUnitsPerBox()),6,RoundingMode.HALF_UP);
-        boolean ratesKnown=primary!=null&&primary.completedQuantity()>0&&primary.unknownQuantityCount()==0&&unknownOutput==0;
+        boolean ratesKnown=produced!=null&&primary!=null&&primary.completedQuantity()>0&&primary.unknownQuantityCount()==0&&unknownOutput==0;
         BigDecimal productionPercent=ratesKnown?produced.multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(primary.completedQuantity()),2,RoundingMode.HALF_UP).min(BigDecimal.valueOf(100)):null;
         BigDecimal lossPercent=ratesKnown?BigDecimal.valueOf(100).subtract(productionPercent).max(BigDecimal.ZERO):null;
         OutputResponse output=t.getOutputProduct()==null?null:new OutputResponse(t.getOutputProduct().canonicalId(),t.getOutputProduct().getName(),
@@ -423,7 +426,15 @@ public class ProductionTaskService {
                 .map(m->m.getMovementTime().atZone(businessZone).toLocalDate()).min(LocalDate::compareTo).orElse(null);
         LocalDate end=t.getStatus()==ProductionTask.Status.COMPLETED?rows.stream().filter(m->m.getStatus()==MovementEnums.Status.ACTIVE&&m.getDirection()==MovementEnums.Direction.PRODUCTION_TO_WAREHOUSE&&!m.isReturnMovement())
                 .map(m->m.getMovementTime().atZone(businessZone).toLocalDate()).max(LocalDate::compareTo).orElse(null):null;
-        return new Response(t.getId(),t.getProduct().canonicalId(),t.displayName(),t.getProduct().getBaseUnit(),t.getTargetQuantity(),t.getPlannedDate(),t.getBatchNo(),t.getStatus(),t.getRemarks(),completed,progress,issues,returns,linked,t.getCreatedAt(),t.getUpdatedAt(),targets,output,t.displayName(),FinishedReceiptForecast.calculate(t,targets,primary,received,unknownOutput),t.getOrderNo(),t.getFeishuNo(),t.getPlannedQuantity(),t.getProductBatch(),start,end,taskPhotoResponses);
+        Product primaryProduct=t.getPrimaryMaterial()==null?null:t.getPrimaryMaterial().canonical();
+        return new Response(t.getId(),t.getProduct().canonicalId(),t.displayName(),t.getProduct().getBaseUnit(),t.getTargetQuantity(),t.getPlannedDate(),t.getBatchNo(),t.getStatus(),t.getRemarks(),completed,progress,issues,returns,linked,t.getCreatedAt(),t.getUpdatedAt(),targets,output,t.displayName(),FinishedReceiptForecast.calculate(t,targets,primary,received,unknownOutput),t.getOrderNo(),t.getFeishuNo(),t.getPlannedQuantity(),t.getProductBatch(),start,end,taskPhotoResponses,
+                primary==null?null:primary.productId(),primary==null?null:primary.productName(),primary==null?null:primary.baseUnit(),primaryProduct==null?null:primaryCartonsPerPallet(primaryProduct));
+    }
+    private Integer primaryCartonsPerPallet(Product product){
+        List<BoxPacking> configured=product.getBoxPackings().stream().filter(p->p.getCartonsPerPallet()!=null).toList();
+        Integer defaultCarton=product.getDefaultUnitsPerCarton();
+        if(defaultCarton!=null){List<BoxPacking> matching=configured.stream().filter(p->p.cartonUnits()==defaultCarton).toList();if(matching.size()==1)return matching.getFirst().getCartonsPerPallet();}
+        return configured.size()==1?configured.getFirst().getCartonsPerPallet():null;
     }
     private PhotoResponse photoResponse(ProductionTaskPhoto photo){
         long taskId=photo.getTask().getId();

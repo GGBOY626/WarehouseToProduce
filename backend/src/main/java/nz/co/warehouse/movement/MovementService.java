@@ -103,7 +103,37 @@ public class MovementService {
     public MovementDtos.PageResponse search(LocalDate from,LocalDate to,MovementEnums.Direction direction,MovementEnums.Status status,Boolean missingPhoto,Boolean hasIssue,String q,int page,int size,Boolean finished,Boolean returnMovement){
         ZoneId z=ZoneId.of(zone);Instant start=from.atStartOfDay(z).toInstant();Instant end=to.plusDays(1).atStartOfDay(z).toInstant();
         Page<Movement> result=repository.search(start,end,direction,status,missingPhoto,hasIssue,q==null?"":q.trim(),finished,returnMovement,PageRequest.of(page,Math.min(size,100),Sort.by(Sort.Direction.DESC,"movementTime")));
-        return new MovementDtos.PageResponse(result.getContent().stream().map(MovementDtos::summary).toList(),page,result.getSize(),result.getTotalElements(),result.getTotalPages());
+        Map<Long,List<Movement>> taskHistory=new HashMap<>();
+        List<MovementDtos.ListResponse> content=result.getContent().stream().map(m->{
+            Long taskId=m.getProductionTask()==null?null:m.getProductionTask().getId();
+            List<Movement> history=taskId==null?List.of():taskHistory.computeIfAbsent(taskId,repository::findByProductionTaskIdOrderByMovementTimeAsc);
+            return MovementDtos.summary(m,primaryPalletProgress(m,history));
+        }).toList();
+        return new MovementDtos.PageResponse(content,page,result.getSize(),result.getTotalElements(),result.getTotalPages());
+    }
+
+    private String primaryPalletProgress(Movement current,List<Movement> history){
+        if(current.getDirection()!=MovementEnums.Direction.WAREHOUSE_TO_PRODUCTION||current.isReturnMovement()||current.getProductionTask()==null||current.getProductionTask().getPrimaryMaterial()==null)return null;
+        Product primary=current.getProductionTask().getPrimaryMaterial().canonical();
+        List<BoxPacking> configured=primary.getBoxPackings().stream().filter(p->p.getCartonsPerPallet()!=null).toList();
+        Integer defaultCarton=primary.getDefaultUnitsPerCarton();
+        Integer perPallet=null;
+        if(defaultCarton!=null){List<BoxPacking> matching=configured.stream().filter(p->p.cartonUnits()==defaultCarton).toList();if(matching.size()==1)perPallet=matching.getFirst().getCartonsPerPallet();}
+        if(perPallet==null&&configured.size()==1)perPallet=configured.getFirst().getCartonsPerPallet();
+        if(perPallet==null)return null;
+        boolean hasPrimary=current.getItems().stream().anyMatch(i->i.getProduct().canonicalId().equals(primary.getId())&&i.getTotalCartons()>0);
+        if(!hasPrimary)return null;
+        long net=0;
+        for(Movement movement:history){
+            if(movement.getStatus()==MovementEnums.Status.ACTIVE){
+                long cartons=movement.getItems().stream().filter(i->i.getProduct().canonicalId().equals(primary.getId())).mapToLong(MovementItem::getTotalCartons).sum();
+                if(movement.getDirection()==MovementEnums.Direction.WAREHOUSE_TO_PRODUCTION)net=Math.addExact(net,cartons);
+                else if(movement.getDirection()==MovementEnums.Direction.PRODUCTION_TO_WAREHOUSE&&movement.isReturnMovement())net=Math.max(0,net-cartons);
+            }
+            if(movement.getId().equals(current.getId()))break;
+        }
+        long completed=net/perPallet;
+        return "已发往车间 "+completed+" 托，现在是第 "+(completed+1)+" 托";
     }
 
     @Transactional(readOnly=true)
