@@ -51,6 +51,17 @@ class TaskYieldIntegrationTest {
         assertThat(task.primaryMaterialProductId()).isEqualTo(raw);
         assertThat(tasks.unlinkOutput(task.id()).primaryMaterialProductId()).isEqualTo(raw);
     }
+    @Test void primaryMaterialPalletSettingCanBeSavedWithoutOutputPackaging(){
+        var request=new ProductionTaskService.SaveRequest(null,null,LocalDate.now(),"PRIMARY-PALLET",null,
+            List.of(new ProductionTaskService.TargetRequest(raw,20000),new ProductionTaskService.TargetRequest(inner,5000)),null,null,"Primary pallet task",null,null,null,null,raw,40);
+        var task=tasks.create(request);
+        assertThat(task.primaryMaterialProductId()).isEqualTo(raw);
+        assertThat(task.primaryCartonsPerPallet()).isEqualTo(40);
+
+        var edited=tasks.update(task.id(),new ProductionTaskService.SaveRequest(null,null,task.plannedDate(),task.batchNo(),task.remarks(),task.targets().stream()
+            .map(target->new ProductionTaskService.TargetRequest(target.productId(),target.targetQuantity())).toList(),null,null,task.name(),null,null,null,null,raw,40));
+        assertThat(edited.primaryCartonsPerPallet()).isEqualTo(40);
+    }
     @Test void primaryCartonPalletProgressShowsCompletedAndCurrentPalletInTaskAndRecordList(){
         String suffix=UUID.randomUUID().toString();
         long palletMaterial=products.create(new ProductDtos.Request("Pallet-"+suffix,"PALLET-"+suffix,null,null,ProductUsage.WAREHOUSE_TO_PRODUCTION,1000,"个",false,List.of(1000),List.of(),List.of(),List.of(),List.of())).id();
