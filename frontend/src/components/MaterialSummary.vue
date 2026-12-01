@@ -4,6 +4,7 @@ import PackagingBreakdown from './PackagingBreakdown.vue';
 defineOptions({ inheritAttrs: false });
 withDefaults(defineProps<{
   compact?: boolean;
+  compactFullPackingOnly?: boolean;
   productName: string;
   materialCode: string;
   showMaterialCode?: boolean;
@@ -37,9 +38,12 @@ const number = (value: number) => value.toLocaleString('zh-CN');
       </div>
     </div>
     <div class="material-quantities">
-      <div><small>总箱数</small><b>{{ number(totalCartons ?? fullCartons) }} <small>箱</small></b></div>
-      <div v-if="totalBoxes != null"><small>总盒数</small><b>{{ number(totalBoxes) }} <small>盒</small></b></div>
-      <div class="quantity-total"><small>{{ unknownItemCount ? '已知总数量' : '总数量' }}</small><b>{{ totalQuantity == null ? '未知' : number(totalQuantity) }} <small v-if="totalQuantity != null">{{ baseUnit }}</small></b></div>
+      <div v-if="compactFullPackingOnly && packaging?.length === 1" class="quantity-total"><b>{{ number(packaging[0].unitsPerCarton ?? 0) }}×{{ number(packaging[0].cartons) }}</b></div>
+      <template v-else>
+        <div><small>总箱数</small><b>{{ number(totalCartons ?? fullCartons) }} <small>箱</small></b></div>
+        <div v-if="totalBoxes != null"><small>总盒数</small><b>{{ number(totalBoxes) }} <small>盒</small></b></div>
+        <div class="quantity-total"><small>{{ unknownItemCount ? '已知总数量' : '总数量' }}</small><b>{{ totalQuantity == null ? '未知' : number(totalQuantity) }} <small v-if="totalQuantity != null">{{ baseUnit }}</small></b></div>
+      </template>
     </div>
     <div v-if="!compact" class="packing-info">
       <span v-if="tailCartons" class="carton-counts">{{number(fullCartons)}} 满箱 + {{number(tailCartons)}} 尾箱</span>
