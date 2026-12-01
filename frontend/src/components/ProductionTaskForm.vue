@@ -31,6 +31,7 @@ const unitsPerBox = ref<number | undefined>(props.task?.output?.unitsPerBox ?? u
 const quantityBasis = ref<'BOX' | 'UNIT'>(props.task?.output?.quantityBasis || 'UNIT');
 const primaryId = ref<number | undefined>(props.task?.output?.primaryMaterialProductId ?? props.task?.primaryMaterialProductId ?? undefined);
 const cartonsPerPallet = ref<number | undefined>(props.task?.output?.cartonsPerPallet ?? undefined);
+const primaryCartonsPerPallet = ref<number | undefined>(props.task?.primaryCartonsPerPallet ?? undefined);
 const outputPackings = ref<BoxPacking[]>([]), packingChoice = ref('');
 function choosePacking(){const p=outputPackings.value[Number(packingChoice.value)];if(p){boxesPerCarton.value=p.boxesPerCarton;unitsPerBox.value=p.unitsPerBox;cartonsPerPallet.value=p.cartonsPerPallet??undefined;}}
 const primary = computed(() => form.value.targets.find(t => t.productId === primaryId.value) || form.value.targets.find(t => t.productId));
@@ -146,6 +147,7 @@ async function save(asPreview = false) {
   if(outputEnabled.value&&packagingEnabled.value){
     if(typeof cartonsPerPallet.value==='number' && (!Number.isInteger(cartonsPerPallet.value)||cartonsPerPallet.value<=0||cartonsPerPallet.value>2147483647)){message.value='每托盘箱数必须为正整数。';return;}
   }
+  if(typeof primaryCartonsPerPallet.value==='number'&&(!Number.isInteger(primaryCartonsPerPallet.value)||primaryCartonsPerPallet.value<=0||primaryCartonsPerPallet.value>2147483647)){message.value='主料每托箱数必须为正整数。';return;}
   if (files.value.some(file => file.status === 'preparing')) { message.value = "照片正在准备，请稍候再保存。"; return; }
   if (files.value.some(file => file.status === 'prepare-failed')) { message.value = "存在处理失败的照片，请移除后重新选择。"; return; }
   saving.value = true; message.value = "";
@@ -155,6 +157,7 @@ async function save(asPreview = false) {
       targetOutputQuantity: outputEnabled.value && !packed ? outputQuantity.value : null,
       outputBoxesPerCarton: packed ? boxesPerCarton.value : null, outputUnitsPerBox: packed ? unitsPerBox.value : null,
       outputQuantityBasis: packed ? quantityBasis.value : null, primaryMaterialProductId: props.task?.status === 'COMPLETED' ? primaryId.value ?? null : primary.value?.productId ?? null,
+      primaryCartonsPerPallet: primary.value ? primaryCartonsPerPallet.value || null : null,
       outputCartonsPerPallet: packed && cartonsPerPallet.value ? cartonsPerPallet.value : null,
       outputMaterialBatches: outputMaterialBatches.value, outputMaterialCodes: outputMaterialCodes.value, outputProductionNumbers: outputProductionNumbers.value,
       targets: targets.map(t => ({ productId: t.productId, targetQuantity: t.targetQuantity, materialBatches:t.materialBatches, materialCodes:t.materialCodes, productionNumbers:t.productionNumbers })) };
@@ -193,7 +196,8 @@ async function save(asPreview = false) {
         <button type="button" class="btn btn-secondary" :disabled="form.targets.length === 1" :aria-label="`移除物料 ${index + 1}`" @click="form.targets.splice(index, 1)">移除</button>
       </div>
       <button type="button" class="btn btn-secondary" @click="form.targets.push(newTarget())">＋ 添加所需物料</button>
-      <p class="hint">主料默认是物料1：{{ primary?.productName || '请先选择物料1' }}（{{ primary?.baseUnit || '单位待定' }}）。主料每托箱数在产品管理的包装规格中设置；将常用规格设为默认规格。</p>
+      <p class="hint">主料默认是物料1：{{ primary?.productName || '请先选择物料1' }}（{{ primary?.baseUnit || '单位待定' }}）。</p>
+      <label v-if="primary" class="field"><span>主料每托多少箱（可选）</span><input class="input" type="number" min="1" max="2147483647" step="1" v-model.number="primaryCartonsPerPallet" placeholder="例如 40；留空则不显示托盘进度" /></label>
       <label class="output-choice"><input type="checkbox" v-model="outputEnabled" :disabled="hasReceipts" /> 关联成品（车间 → 仓库，可稍后设置）</label>
       <div v-if="outputEnabled" class="output-plan">
         <fieldset :disabled="hasReceipts">

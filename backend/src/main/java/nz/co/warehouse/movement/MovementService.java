@@ -115,11 +115,7 @@ public class MovementService {
     private String primaryPalletProgress(Movement current,List<Movement> history){
         if(current.getDirection()!=MovementEnums.Direction.WAREHOUSE_TO_PRODUCTION||current.isReturnMovement()||current.getProductionTask()==null||current.getProductionTask().getPrimaryMaterial()==null)return null;
         Product primary=current.getProductionTask().getPrimaryMaterial().canonical();
-        List<BoxPacking> configured=primary.getBoxPackings().stream().filter(p->p.getCartonsPerPallet()!=null).toList();
-        Integer defaultCarton=primary.getDefaultUnitsPerCarton();
-        Integer perPallet=null;
-        if(defaultCarton!=null){List<BoxPacking> matching=configured.stream().filter(p->p.cartonUnits()==defaultCarton).toList();if(matching.size()==1)perPallet=matching.getFirst().getCartonsPerPallet();}
-        if(perPallet==null&&configured.size()==1)perPallet=configured.getFirst().getCartonsPerPallet();
+        Integer perPallet=current.getProductionTask().getPrimaryCartonsPerPallet();
         if(perPallet==null)return null;
         boolean hasPrimary=current.getItems().stream().anyMatch(i->i.getProduct().canonicalId().equals(primary.getId())&&i.getTotalCartons()>0);
         if(!hasPrimary)return null;

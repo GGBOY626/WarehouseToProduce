@@ -53,9 +53,9 @@ class TaskYieldIntegrationTest {
     }
     @Test void primaryCartonPalletProgressShowsCompletedAndCurrentPalletInTaskAndRecordList(){
         String suffix=UUID.randomUUID().toString();
-        long palletMaterial=products.create(new ProductDtos.Request("Pallet-"+suffix,"PALLET-"+suffix,null,null,ProductUsage.WAREHOUSE_TO_PRODUCTION,1000,"个",false,List.of(1000),List.of(),List.of(new BoxPacking(20,50,40)),List.of(),List.of())).id();
+        long palletMaterial=products.create(new ProductDtos.Request("Pallet-"+suffix,"PALLET-"+suffix,null,null,ProductUsage.WAREHOUSE_TO_PRODUCTION,1000,"个",false,List.of(1000),List.of(),List.of(),List.of(),List.of())).id();
         var task=tasks.create(new ProductionTaskService.SaveRequest(null,null,LocalDate.now(),"PALLET-TASK",null,
-            List.of(new ProductionTaskService.TargetRequest(palletMaterial,500000),new ProductionTaskService.TargetRequest(inner,5000))));
+            List.of(new ProductionTaskService.TargetRequest(palletMaterial,500000),new ProductionTaskService.TargetRequest(inner,5000)),null,null,"Pallet task",null,null,null,null,palletMaterial,40));
         var issue=movement(task.id(),palletMaterial,"PALLET-BATCH",370,0,null,0,1000,false);
         var detail=tasks.detail(task.id());
         assertThat(detail.primaryCartonsPerPallet()).isEqualTo(40);

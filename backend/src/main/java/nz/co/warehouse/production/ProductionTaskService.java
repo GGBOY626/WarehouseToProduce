@@ -42,7 +42,14 @@ public class ProductionTaskService {
                               ProductionTask.OutputQuantityBasis outputQuantityBasis,Long primaryMaterialProductId,
                               @Positive Integer outputCartonsPerPallet,@Positive Long yieldMaterialQuantity,@Positive Long yieldOutputQuantity,
                               @Size(max=100) String orderNo,@Size(max=100) String feishuNo,@Positive Long plannedQuantity,@Size(max=100) String productBatch,
-                              List<@Size(max=100) String> outputMaterialBatches,List<@Size(max=100) String> outputMaterialCodes,List<@Size(max=100) String> outputProductionNumbers) {
+                              List<@Size(max=100) String> outputMaterialBatches,List<@Size(max=100) String> outputMaterialCodes,List<@Size(max=100) String> outputProductionNumbers,
+                              @Positive Integer primaryCartonsPerPallet) {
+        public SaveRequest(Long productId,Long targetQuantity,LocalDate plannedDate,String batchNo,String remarks,List<TargetRequest> targets,Long outputProductId,Long targetOutputQuantity,String name,String outputMaterialBatch,Integer outputBoxesPerCarton,Integer outputUnitsPerBox,ProductionTask.OutputQuantityBasis outputQuantityBasis,Long primaryMaterialProductId,Integer primaryCartonsPerPallet){
+            this(productId,targetQuantity,plannedDate,batchNo,remarks,targets,outputProductId,targetOutputQuantity,name,outputMaterialBatch,outputBoxesPerCarton,outputUnitsPerBox,outputQuantityBasis,primaryMaterialProductId,null,null,null,null,null,null,null,null,null,null,primaryCartonsPerPallet);
+        }
+        public SaveRequest(Long productId,Long targetQuantity,LocalDate plannedDate,String batchNo,String remarks,List<TargetRequest> targets,Long outputProductId,Long targetOutputQuantity,String name,String outputMaterialBatch,Integer outputBoxesPerCarton,Integer outputUnitsPerBox,ProductionTask.OutputQuantityBasis outputQuantityBasis,Long primaryMaterialProductId,Integer outputCartonsPerPallet,Long yieldMaterialQuantity,Long yieldOutputQuantity,String orderNo,String feishuNo,Long plannedQuantity,String productBatch,List<String> outputMaterialBatches,List<String> outputMaterialCodes,List<String> outputProductionNumbers){
+            this(productId,targetQuantity,plannedDate,batchNo,remarks,targets,outputProductId,targetOutputQuantity,name,outputMaterialBatch,outputBoxesPerCarton,outputUnitsPerBox,outputQuantityBasis,primaryMaterialProductId,outputCartonsPerPallet,yieldMaterialQuantity,yieldOutputQuantity,orderNo,feishuNo,plannedQuantity,productBatch,outputMaterialBatches,outputMaterialCodes,outputProductionNumbers,null);
+        }
         public SaveRequest(Long productId,Long targetQuantity,LocalDate plannedDate,String batchNo,String remarks,List<TargetRequest> targets,Long outputProductId,Long targetOutputQuantity,String name,String outputMaterialBatch,Integer outputBoxesPerCarton,Integer outputUnitsPerBox,ProductionTask.OutputQuantityBasis outputQuantityBasis,Long primaryMaterialProductId,Integer outputCartonsPerPallet,Long yieldMaterialQuantity,Long yieldOutputQuantity,String orderNo,String feishuNo,Long plannedQuantity,String productBatch){
             this(productId,targetQuantity,plannedDate,batchNo,remarks,targets,outputProductId,targetOutputQuantity,name,outputMaterialBatch,outputBoxesPerCarton,outputUnitsPerBox,outputQuantityBasis,primaryMaterialProductId,outputCartonsPerPallet,yieldMaterialQuantity,yieldOutputQuantity,orderNo,feishuNo,plannedQuantity,productBatch,null,null,null);
         }
@@ -331,6 +338,7 @@ public class ProductionTaskService {
         t.setOutputBoxesPerCarton(r.outputBoxesPerCarton());t.setOutputUnitsPerBox(r.outputUnitsPerBox());
         t.setOutputQuantityBasis(r.outputQuantityBasis());t.setPrimaryMaterial(primary);
         t.setOutputCartonsPerPallet(r.outputCartonsPerPallet());
+        t.setPrimaryCartonsPerPallet(r.primaryCartonsPerPallet());
         // Legacy ratio columns remain in V21 for data compatibility but are no longer used.
         t.getTargets().clear();t.getTargets().addAll(updated);
         // Keep the original columns aligned with the first target for compatibility.
@@ -426,15 +434,8 @@ public class ProductionTaskService {
                 .map(m->m.getMovementTime().atZone(businessZone).toLocalDate()).min(LocalDate::compareTo).orElse(null);
         LocalDate end=t.getStatus()==ProductionTask.Status.COMPLETED?rows.stream().filter(m->m.getStatus()==MovementEnums.Status.ACTIVE&&m.getDirection()==MovementEnums.Direction.PRODUCTION_TO_WAREHOUSE&&!m.isReturnMovement())
                 .map(m->m.getMovementTime().atZone(businessZone).toLocalDate()).max(LocalDate::compareTo).orElse(null):null;
-        Product primaryProduct=t.getPrimaryMaterial()==null?null:t.getPrimaryMaterial().canonical();
         return new Response(t.getId(),t.getProduct().canonicalId(),t.displayName(),t.getProduct().getBaseUnit(),t.getTargetQuantity(),t.getPlannedDate(),t.getBatchNo(),t.getStatus(),t.getRemarks(),completed,progress,issues,returns,linked,t.getCreatedAt(),t.getUpdatedAt(),targets,output,t.displayName(),FinishedReceiptForecast.calculate(t,targets,primary,received,unknownOutput),t.getOrderNo(),t.getFeishuNo(),t.getPlannedQuantity(),t.getProductBatch(),start,end,taskPhotoResponses,
-                primary==null?null:primary.productId(),primary==null?null:primary.productName(),primary==null?null:primary.baseUnit(),primaryProduct==null?null:primaryCartonsPerPallet(primaryProduct));
-    }
-    private Integer primaryCartonsPerPallet(Product product){
-        List<BoxPacking> configured=product.getBoxPackings().stream().filter(p->p.getCartonsPerPallet()!=null).toList();
-        Integer defaultCarton=product.getDefaultUnitsPerCarton();
-        if(defaultCarton!=null){List<BoxPacking> matching=configured.stream().filter(p->p.cartonUnits()==defaultCarton).toList();if(matching.size()==1)return matching.getFirst().getCartonsPerPallet();}
-        return configured.size()==1?configured.getFirst().getCartonsPerPallet():null;
+                primary==null?null:primary.productId(),primary==null?null:primary.productName(),primary==null?null:primary.baseUnit(),t.getPrimaryCartonsPerPallet());
     }
     private PhotoResponse photoResponse(ProductionTaskPhoto photo){
         long taskId=photo.getTask().getId();
