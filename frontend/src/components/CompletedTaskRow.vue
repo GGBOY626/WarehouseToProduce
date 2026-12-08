@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { ProductionTask } from '../types';
 import { showDateTime } from '../utils/time';
+import TaskReceiptCartons from './TaskReceiptCartons.vue';
 import { completedTaskPrimaryMaterial, completedTaskProductionPercent, completedTaskTime, completedTaskTimeLabel } from '../utils/completedTaskList';
 
 const props = defineProps<{ task: ProductionTask }>();
@@ -29,6 +30,7 @@ const productionPercent = computed(() => completedTaskProductionPercent(props.ta
         <strong v-else>暂无主料数据</strong>
       </span>
     </span>
+    <span v-if="task.output" class="completed-task-receipt"><span>累计回仓</span><TaskReceiptCartons :output="task.output" :movements="task.movements" /></span>
   </RouterLink>
 </template>
 
@@ -44,5 +46,6 @@ const productionPercent = computed(() => completedTaskProductionPercent(props.ta
 .completed-task-progress strong{color:var(--green);font-size:15px;font-variant-numeric:tabular-nums}
 .completed-task-material{justify-content:flex-end;text-align:right}
 .completed-task-material strong{color:var(--ink);font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.completed-task-receipt{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;color:var(--muted);font-size:12px;line-height:1.5}.completed-task-receipt :deep(b){color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}
 @media(max-width:520px){.completed-task-row{gap:7px;padding:12px}.completed-task-heading{gap:9px}.completed-task-name{font-size:14px}.completed-task-time{font-size:12px}.completed-task-details{align-items:flex-start;flex-direction:column;gap:3px}.completed-task-progress,.completed-task-material{flex-wrap:wrap;justify-content:flex-start;text-align:left}.completed-task-progress strong{font-size:14px}}
 </style>

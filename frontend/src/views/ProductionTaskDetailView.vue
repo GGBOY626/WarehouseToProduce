@@ -89,7 +89,7 @@ onBeforeUnmount(()=>{clearInterval(refreshTimer);window.removeEventListener('foc
       <div v-else class="task-sections">
       <section class="card card-pad">
         <h2 class="section-title output-heading">成品生产情况</h2>
-        <ProductionTaskOutput v-if="task.output" :output="task.output" interactive hide-progress class="output-panel" @select="showHistory(task.output!,true)" />
+        <ProductionTaskOutput v-if="task.output" :output="task.output" :movements="task.movements" interactive hide-progress class="output-panel" @select="showHistory(task.output!,true)" />
         <p v-else class="hint">此任务尚未设置成品及包装，编辑任务后即可关联成品回仓。</p>
       </section>
       <section class="section">

@@ -14,8 +14,12 @@ const completed=(id,name,time,primaryMaterialName,netIssuedQuantity,productionPe
   value.status='COMPLETED';
   value.endDate=time.slice(0,10);
   value.updatedAt=time;
-  value.output={...value.output,primaryMaterialProductId:1,primaryMaterialName,primaryMaterialUnit:'个',netIssuedQuantity,productionPercent,provisional:false};
-  value.movements=[{id:id*10,direction:'PRODUCTION_TO_WAREHOUSE',returnMovement:false,status:'ACTIVE',movementTime:time,totalCartons:1,totalQuantity:100,productNames:[value.output.productName],unknownQuantityCount:0,items:[]}];
+  const hasTail=id===11;
+  const receivedBoxes=hasTail?283:280;
+  value.output={...value.output,receivedQuantity:receivedBoxes,receivedBoxes,producedQuantity:receivedBoxes*30,boxesPerCarton:28,unitsPerBox:30,primaryMaterialProductId:1,primaryMaterialName,primaryMaterialUnit:'个',netIssuedQuantity,productionPercent,provisional:false};
+  const packaging=[{type:'FULL',unitsPerCarton:28,cartons:10},...(hasTail?[{type:'TAIL',unitsPerCarton:3,cartons:1}]:[])];
+  const items=[{productId:10,productName:value.output.productName,materialCode:'QA-F',baseUnit:'盒',totalCartons:hasTail?11:10,totalQuantity:receivedBoxes,totalBoxes:receivedBoxes,unknownQuantityCount:0,looseUnits:0,packaging}];
+  value.movements=[{id:id*10,recordNo:`QA-${id}`,direction:'PRODUCTION_TO_WAREHOUSE',returnMovement:false,status:'ACTIVE',movementTime:time,totalCartons:hasTail?11:10,totalQuantity:receivedBoxes,productNames:[value.output.productName],unknownQuantityCount:0,items}];
   return value;
 };
 const tasks=[

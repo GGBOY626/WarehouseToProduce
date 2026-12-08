@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { ProductionTaskOutput } from "../types";
-defineProps<{ output: ProductionTaskOutput; interactive?: boolean; hideProgress?: boolean }>();
+import type { ProductionTaskMovement, ProductionTaskOutput } from "../types";
+import TaskReceiptCartons from './TaskReceiptCartons.vue';
+defineProps<{ output: ProductionTaskOutput; movements: ProductionTaskMovement[]; interactive?: boolean; hideProgress?: boolean }>();
 defineEmits<{ select: [] }>();
 </script>
 <template>
@@ -10,7 +11,8 @@ defineEmits<{ select: [] }>();
     <small v-if="output.productionNumbers?.length">生产编号 {{ output.productionNumbers.join(' / ') }}</small>
     <small v-if="output.materialBatches?.length">物料批次 {{ output.materialBatches.join(' / ') }}</small>
     <div v-if="output.boxesPerCarton" class="output-values"><span>包装：{{ output.boxesPerCarton }} 盒/箱 × {{ output.unitsPerBox }} {{ output.primaryMaterialUnit }}/盒</span></div>
-    <div class="output-values"><span>{{ output.unknownQuantityCount ? '已知回仓' : '累计回仓' }} <b>{{ output.receivedQuantity.toLocaleString() }}</b> {{ output.baseUnit }}</span><span v-if="output.receivedBoxes != null">折合 {{ output.receivedBoxes.toLocaleString(undefined, { maximumFractionDigits: 3 }) }} 盒 · {{ output.producedQuantity?.toLocaleString() }} {{ output.primaryMaterialUnit }}</span></div>
+    <div class="output-values"><span>累计回仓 <TaskReceiptCartons :output="output" :movements="movements" /></span></div>
+    <div class="output-values"><span>{{ output.unknownQuantityCount ? '已知回仓' : '回仓数量' }} <b>{{ output.receivedQuantity.toLocaleString() }}</b> {{ output.baseUnit }}</span><span v-if="output.receivedBoxes != null">折合 {{ output.receivedBoxes.toLocaleString(undefined, { maximumFractionDigits: 3 }) }} 盒 · {{ output.producedQuantity?.toLocaleString() }} {{ output.primaryMaterialUnit }}</span></div>
     <template v-if="output.quantityBasis">
       <div class="output-values"><span>实际净发 {{ output.primaryMaterialName }}：{{ output.netIssuedQuantity?.toLocaleString() }} {{ output.primaryMaterialUnit }}</span><b>{{ output.provisional ? '暂估损耗率' : '损耗率' }}：{{ output.lossPercent == null ? '—' : `${output.lossPercent}%` }}</b></div>
       <div class="output-values"><b>{{ output.provisional ? '暂估损耗数量' : '损耗数量' }}：{{ output.lossPercent == null ? '—' : Math.max(0,(output.netIssuedQuantity ?? 0)-(output.producedQuantity ?? 0)).toLocaleString() }} {{ output.primaryMaterialUnit }}</b></div>

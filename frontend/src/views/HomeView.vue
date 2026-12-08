@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
-import TodayOverview from "../components/TodayOverview.vue";
 import MaterialSummary from "../components/MaterialSummary.vue";
 import MovementCard from "../components/MovementCard.vue";
 import RecordOriginals from "../components/RecordOriginals.vue";
@@ -193,7 +192,6 @@ let restoreY=0;
 try { restoreY=Number(sessionStorage.getItem('movement-list-scroll') || 0); } catch { /* Optional browser storage. */ }
 onBeforeRouteLeave(()=>{try{sessionStorage.setItem('movement-list-scroll',String(window.scrollY))}catch{}});
 onMounted(async()=>{await load();await nextTick();if(alive && Number.isFinite(restoreY))window.scrollTo({top:restoreY,behavior:'instant'})});
-function showToday(value:Direction){q.value='';direction.value=value;if(value==='WAREHOUSE_TO_PRODUCTION' && materialKind.value==='return')materialKind.value='all';preset('today');void nextTick(()=>document.getElementById('movement-filters')?.scrollIntoView({block:'start'}))}
 const directionLabel = (value: Direction) => value === "WAREHOUSE_TO_PRODUCTION" ? "仓库 → 生产车间" : "生产车间 → 仓库";
 const formatNumber = (value: number) => value.toLocaleString("zh-CN");
 </script>
@@ -206,7 +204,6 @@ const formatNumber = (value: number) => value.toLocaleString("zh-CN");
         <RouterLink class="btn btn-secondary" to="/movements/new/production-to-warehouse">新增入库 / 退回</RouterLink>
       </div>
     </div>
-    <TodayOverview @direction="showToday" />
     <section id="movement-filters" class="filters card card-pad">
       <div class="preset">
         <button class="quick-date" :class="{active:activePreset==='today'}" :aria-pressed="activePreset==='today'" @click="preset('today')">今天</button
