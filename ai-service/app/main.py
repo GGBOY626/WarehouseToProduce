@@ -51,11 +51,13 @@ async def authenticate(authorization: str | None = Header(default=None)):
 @app.get('/health')
 async def health():
     return {'status': 'ok', 'enabled': settings.ai_enabled,
-            'ready': settings.ai_enabled and bool(settings.gemini_api_key.get_secret_value()) and len(settings.ai_internal_token.get_secret_value()) >= 32}
+            'ready': settings.ai_enabled and (settings.openai_enabled or bool(settings.gemini_api_key.get_secret_value())) and len(settings.ai_internal_token.get_secret_value()) >= 32}
 
 
 @app.post('/chat', response_model=ChatResponse, dependencies=[Depends(authenticate)])
 async def chat(request: ChatRequest):
+    if request.scope.taskId is not None:
+        raise AiError('AI_SCOPE', 'AI 仅支持仓库库存查询。', 422)
     global active
     now = monotonic()
     while recent and recent[0] < now - 60:

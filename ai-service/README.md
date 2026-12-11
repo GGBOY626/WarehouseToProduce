@@ -108,3 +108,7 @@ docker compose config --quiet
 ```
 
 Python 测试不依赖真实 Key，不访问 Gemini。Java 用单元/MockMvc 与既有隔离 H2 集成测试，覆盖台账聚合和现有任务计算；前端复用相同仓库样例验证身份、批次、货位、待盘点和单位。
+
+## OpenAI ����ģ�ͣ���ѡ��
+
+���� OPENAI_BASE_URL��OPENAI_API_KEY �� OPENAI_MODEL �л��� OpenAI ���ݷ�������ͬʱ����ʱ����ʹ�ø÷���ȫ������ʱ����ʹ�� Gemini���ֿ�ҳ��� Agent ֻ�������ֻ����ѯ��

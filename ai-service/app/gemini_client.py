@@ -52,6 +52,9 @@ async def generate(client, settings: Settings, contents: list, declarations: lis
 async def answer(request: ChatRequest, settings: Settings, client=None, executor=execute) -> ChatResponse:
     if not settings.ai_enabled:
         raise AiError('AI_DISABLED', 'AI 功能已关闭，其他业务功能不受影响。')
+    if settings.openai_enabled:
+        from .openai_client import answer_openai
+        return await answer_openai(request, settings, executor=executor)
     if not settings.gemini_api_key.get_secret_value():
         raise AiError('GEMINI_KEY_MISSING', '尚未配置 Gemini API Key，请在 AI 服务环境中填写。')
     own_client = client is None

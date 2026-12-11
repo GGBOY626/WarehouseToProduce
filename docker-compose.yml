@@ -50,6 +50,9 @@ services:
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.1-sol}
       AI_ENABLED: ${AI_ENABLED:-true}
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:-}
       SPRING_BOOT_INTERNAL_URL: http://backend:8080
