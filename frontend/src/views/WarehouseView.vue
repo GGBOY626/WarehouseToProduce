@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { productsApi } from '../api';
 import { warehouseApi } from '../api/warehouse';
 import { errorMessage } from '../api/http';
-import { areaLanes, laneLabels, rackOrder, emptyWarehouseFilters, filterWarehousePallets, sortWarehousePallets, selectWarehouseLocation, changeWarehouseScope } from '../utils/warehouse';
+import { areaLanes, laneLabels, rackOrder, emptyWarehouseFilters, filterWarehousePallets, sortWarehousePallets, changeWarehouseScope } from '../utils/warehouse';
 import { showDateTime } from '../utils/time';
 import type { Product } from '../types';
 import type { WarehousePallet, WarehouseOverview } from '../types/warehouse';
@@ -29,9 +29,9 @@ const viewMode=ref<'pallet'|'material'>('pallet');
 const materials=computed(()=>summarizeWarehouse(rackData.value.pallets,rackData.value.areas,filters.value));
 const detailDialog=ref<HTMLDialogElement>(),detailPallet=ref<WarehousePallet>();
 async function openDetail(p:WarehousePallet){detailPallet.value=rackData.value.pallets.find(row=>row.id===p.id)??p;await nextTick();detailDialog.value?.showModal()}
-const hasFilters=computed(()=>Boolean(filters.value.query||filters.value.row||areaId.value||filters.value.unknownOnly||filters.value.hideFinished||filters.value.finished!==undefined));
-function selectArea(id?:number,l=''){const area=rackData.value.areas.find(a=>a.id===id);if(area)filters.value=selectWarehouseLocation(filters.value,area,l);else clearLocation()}
-function clearLocation(){filters.value={...filters.value,kind:'',row:'',areaId:undefined,lane:''}}
+const hasFilters=computed(()=>Boolean(filters.value.query||filters.value.row||areaId.value||filters.value.finished!==undefined));
+function selectArea(id?:number,l=''){const area=rackData.value.areas.find(a=>a.id===id);if(area)filters.value={...filters.value,areaId:area.id,lane:l};else clearLocation()}
+function clearLocation(){filters.value={...filters.value,areaId:undefined,lane:''}}
 function clearFilters(){filters.value=emptyWarehouseFilters()}
 function changeScope(scope:Parameters<typeof changeWarehouseScope>[1]){filters.value=changeWarehouseScope(filters.value,scope)}
 async function load(){
@@ -74,27 +74,26 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 <template>
   <div class="page wide warehouse-page">
     <div class="warehouse-heading"><div><p class="eyebrow">固定货架 · 托盘 · 在库物料</p><h1 class="page-title">仓库管理</h1><p class="page-lead">选择货架位置，登记托盘中的产品。</p></div><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div>
-    <nav class="warehouse-nav" aria-label="仓库管理分类"><RouterLink to="/warehouse" aria-current="page">本地仓库</RouterLink><RouterLink to="/warehouse/third-party">第三方仓库</RouterLink></nav>
     <p v-if="message" class="error-text" role="alert">{{message}} <button class="btn btn-secondary" :disabled="loading" @click="load">重试</button></p>
     <p v-if="notice" class="notice" role="status">{{notice}}<button aria-label="关闭提示" @click="notice=''">×</button></p>
     <div class="warehouse-toolbar">
       <p class="scope-note">记录现场库存，数量留空表示待盘点。</p>
       <div class="toolbar-actions"><button class="btn btn-ghost" :disabled="loading||busy" @click="load">{{loading?'刷新中…':'刷新'}}</button></div>
     </div>
-    <WarehouseLocationBoard :data="rackData" :filters="filters" :loading="loading" @select="selectArea" @clear="clearLocation"/>
-    <AiAssistant :scope="filters"/>
     <section class="stock-results" aria-labelledby="stock-list-title" :aria-busy="loading">
       <div class="stock-filters card">
         <div class="field search-field"><label for="warehouse-search">查找物料或托盘</label><input id="warehouse-search" v-model="filters.query" name="warehouse-search" autocomplete="off" :spellcheck="false" class="input" type="search" placeholder="产品、物料批次、BATCH、生产编号、SKU 或货位…"></div>
-        <div class="field"><label for="warehouse-row">排号</label><select id="warehouse-row" name="warehouse-row" class="select" :value="filters.row" @change="changeScope({row:($event.target as HTMLSelectElement).value})"><option value="">全部排号</option><option v-for="rack in racks" :key="rack.id" :value="rack.name">{{rack.name}} 排</option></select></div>
+        <div class="field"><label for="warehouse-row">排号</label><select id="warehouse-row" name="warehouse-row" class="select" v-model="filters.row"><option value="">全部排号</option><option v-for="rack in racks" :key="rack.id" :value="rack.name">{{rack.name}} 排</option></select></div>
         <div class="field"><label for="warehouse-material-kind">物料类型</label><select id="warehouse-material-kind" class="select" v-model="filters.finished"><option :value="undefined">全部类型</option><option :value="true">成品</option><option :value="false">非成品</option></select></div>
-        <label class="unknown-filter"><input v-model="filters.unknownOnly" name="warehouse-pending" type="checkbox">只看待盘点</label>
       </div>
+    </section>
+    <WarehouseLocationBoard :data="rackData" :filters="filters" :loading="loading" @select="selectArea" @clear="clearLocation"/>
+    <AiAssistant :scope="filters"/>
+    <section aria-labelledby="stock-list-title" :aria-busy="loading">
       <div v-if="hasFilters" class="active-filters" aria-label="当前筛选条件">
         <button v-if="filters.query" @click="filters.query=''" :aria-label="`清除关键词 ${filters.query}`">关键词：{{filters.query}} ×</button>
         <button v-if="filters.row" @click="changeScope({row:''})">{{filters.row}} 排 ×</button>
         <button v-if="selectedArea" @click="filters.areaId=undefined;filters.lane=''">货位：{{selectedArea.name}}{{lane?' · '+laneLabels[lane]:''}} ×</button>
-        <button v-if="filters.unknownOnly" @click="filters.unknownOnly=false">只看待盘点 ×</button>
         <button v-if="filters.finished!==undefined" @click="filters.finished=undefined">{{filters.finished?'成品':'非成品'}} ×</button>
         <button class="clear-filters" @click="clearFilters">清除全部筛选</button>
       </div>
