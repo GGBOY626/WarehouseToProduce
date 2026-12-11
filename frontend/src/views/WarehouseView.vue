@@ -73,7 +73,7 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 </script>
 <template>
   <div class="page wide warehouse-page">
-    <div class="warehouse-heading"><div><p class="eyebrow">固定货架 · 托盘 · 在库物料</p><h1 class="page-title">仓库管理</h1><p class="page-lead">选择货架位置，登记托盘中的产品。</p></div><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div>
+    <div class="warehouse-heading"><div><p class="eyebrow">固定货架 · 托盘 · 在库物料</p><h1 class="page-title">仓库管理</h1><p class="page-lead">选择货架位置，登记托盘中的产品。</p></div><div class="heading-actions"><AiAssistant :scope="filters"/><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div></div>
     <p v-if="message" class="error-text" role="alert">{{message}} <button class="btn btn-secondary" :disabled="loading" @click="load">重试</button></p>
     <p v-if="notice" class="notice" role="status">{{notice}}<button aria-label="关闭提示" @click="notice=''">×</button></p>
     <div class="warehouse-toolbar">
@@ -88,7 +88,6 @@ onMounted(async()=>{await load();await openLinkedPallet()});
       </div>
     </section>
     <WarehouseLocationBoard :data="rackData" :filters="filters" :loading="loading" @select="selectArea" @clear="clearLocation"/>
-    <AiAssistant :scope="filters"/>
     <section aria-labelledby="stock-list-title" :aria-busy="loading">
       <div v-if="hasFilters" class="active-filters" aria-label="当前筛选条件">
         <button v-if="filters.query" @click="filters.query=''" :aria-label="`清除关键词 ${filters.query}`">关键词：{{filters.query}} ×</button>

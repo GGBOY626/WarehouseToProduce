@@ -28,7 +28,6 @@ async function send(text=question.value){
 <template>
   <div class="ai-launch">
     <button class="btn btn-secondary" @click="open()">问仓库库存</button>
-    <button class="btn btn-ghost" @click="open(true)">总结当前范围</button>
   </div>
   <dialog ref="dialog" class="ai-drawer" aria-labelledby="ai-title" @close="controller?.abort()">
     <header class="ai-heading"><div><span class="hint">只读库存助手</span><h2 id="ai-title">问仓库库存</h2></div><button class="btn btn-secondary" @click="dialog?.close()">关闭</button></header>
