@@ -26,6 +26,7 @@ public class AiToolsController {
         result.put("scope",scope);
         if(STOCK.contains(request.name())){
             if(scope.taskId()!=null)throw BusinessException.badRequest("AI_SCOPE","任务范围不能查询全仓，请切换到仓库页面。");
+            if(request.name().equals("search_products"))throw BusinessException.badRequest("AI_TOOL_INVALID","仅支持库存查询工具。");
             var f=request.filters();
             if(request.name().equals("get_pending_inventory"))f=new AiDtos.Filters(f.query(),f.batch(),f.row(),f.kind(),f.lane(),f.productId(),true);
             result.put("source","当前已录入托盘台账");

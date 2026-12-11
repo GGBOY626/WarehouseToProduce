@@ -16,7 +16,7 @@ public class WriteAuthorizationInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
-        if (READ_METHODS.contains(request.getMethod()) || request.getRequestURI().equals("/api/auth/login")) return true;
+        if (READ_METHODS.contains(request.getMethod()) || request.getRequestURI().equals("/api/auth/login") || request.getRequestURI().equals("/api/ai/chat")) return true;
         String path = request.getRequestURI();
         if (path.equals("/api/warehouse") || path.startsWith("/api/warehouse/")) return true;
         var session = request.getSession(false);
