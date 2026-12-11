@@ -29,6 +29,12 @@ export interface WarehouseFilters {
 export function emptyWarehouseFilters(): WarehouseFilters {
   return {query:'',kind:'',row:'',lane:'',unknownOnly:false,hideFinished:false};
 }
+export function searchWarehouse(filters:WarehouseFilters,query:string):WarehouseFilters {
+  return {...filters,query,kind:'',areaId:undefined,lane:''};
+}
+export function selectWarehouseBoardLocation(area:WarehouseArea,lane=''):WarehouseFilters {
+  return {...emptyWarehouseFilters(),areaId:area.id,lane};
+}
 export function warehouseRow(area?: WarehouseArea): string {
   return area?.kind==='RACK' ? area.name : area?.rackRow || '';
 }

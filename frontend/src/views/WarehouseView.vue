@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { productsApi } from '../api';
 import { warehouseApi } from '../api/warehouse';
 import { errorMessage } from '../api/http';
-import { areaLanes, laneLabels, rackOrder, emptyWarehouseFilters, filterWarehousePallets, sortWarehousePallets, changeWarehouseScope } from '../utils/warehouse';
+import { areaLanes, laneLabels, rackOrder, emptyWarehouseFilters, filterWarehousePallets, sortWarehousePallets, changeWarehouseScope, searchWarehouse, selectWarehouseBoardLocation } from '../utils/warehouse';
 import { showDateTime } from '../utils/time';
 import type { Product } from '../types';
 import type { WarehousePallet, WarehouseOverview } from '../types/warehouse';
@@ -30,7 +30,8 @@ const materials=computed(()=>summarizeWarehouse(rackData.value.pallets,rackData.
 const detailDialog=ref<HTMLDialogElement>(),detailPallet=ref<WarehousePallet>();
 async function openDetail(p:WarehousePallet){detailPallet.value=rackData.value.pallets.find(row=>row.id===p.id)??p;await nextTick();detailDialog.value?.showModal()}
 const hasFilters=computed(()=>Boolean(filters.value.query||filters.value.row||areaId.value||filters.value.finished!==undefined));
-function selectArea(id?:number,l=''){const area=rackData.value.areas.find(a=>a.id===id);if(area)filters.value={...filters.value,areaId:area.id,lane:l};else clearLocation()}
+function selectArea(id?:number,l=''){const area=rackData.value.areas.find(a=>a.id===id);if(area)filters.value=selectWarehouseBoardLocation(area,l);else clearLocation()}
+function search(query:string){filters.value=searchWarehouse(filters.value,query)}
 function clearLocation(){filters.value={...filters.value,areaId:undefined,lane:''}}
 function clearFilters(){filters.value=emptyWarehouseFilters()}
 function changeScope(scope:Parameters<typeof changeWarehouseScope>[1]){filters.value=changeWarehouseScope(filters.value,scope)}
@@ -40,7 +41,7 @@ async function load(){
     data.value=await warehouseApi.overview();loaded.value=true;
     if(areaId.value){
       const area=rackData.value.areas.find(a=>a.id===areaId.value);
-      if(area)selectArea(area.id,areaLanes(area).includes(lane.value)?lane.value:'');
+      if(area)filters.value={...filters.value,lane:areaLanes(area).includes(lane.value)?lane.value:''};
       else clearLocation();
     }
   }catch(e){message.value=errorMessage(e)}finally{loading.value=false}
@@ -78,8 +79,8 @@ onMounted(async()=>{await load();await openLinkedPallet()});
     <p v-if="notice" class="notice" role="status">{{notice}}<button aria-label="关闭提示" @click="notice=''">×</button></p>
     <section class="stock-results" aria-labelledby="stock-list-title" :aria-busy="loading">
       <div class="stock-filters card">
-        <div class="field search-field"><label for="warehouse-search">查找物料或托盘</label><input id="warehouse-search" v-model="filters.query" name="warehouse-search" autocomplete="off" :spellcheck="false" class="input" type="search" placeholder="产品、物料批次、BATCH、生产编号、SKU 或货位…"></div>
-        <div class="field"><label for="warehouse-row">排号</label><select id="warehouse-row" name="warehouse-row" class="select" v-model="filters.row"><option value="">全部排号</option><option v-for="rack in racks" :key="rack.id" :value="rack.name">{{rack.name}} 排</option></select></div>
+        <div class="field search-field"><label for="warehouse-search">查找物料或托盘</label><input id="warehouse-search" :value="filters.query" @input="search(($event.target as HTMLInputElement).value)" name="warehouse-search" autocomplete="off" :spellcheck="false" class="input" type="search" placeholder="产品、物料批次、BATCH、生产编号、SKU 或货位…"></div>
+        <div class="field"><label for="warehouse-row">排号</label><select id="warehouse-row" name="warehouse-row" class="select" :value="filters.row" @change="changeScope({row:($event.target as HTMLSelectElement).value})"><option value="">全部排号</option><option v-for="rack in racks" :key="rack.id" :value="rack.name">{{rack.name}} 排</option></select></div>
         <div class="field"><label for="warehouse-material-kind">物料类型</label><select id="warehouse-material-kind" class="select" v-model="filters.finished"><option :value="undefined">全部类型</option><option :value="true">成品</option><option :value="false">非成品</option></select></div>
       </div>
     </section>
