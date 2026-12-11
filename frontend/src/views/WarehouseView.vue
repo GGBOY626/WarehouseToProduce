@@ -76,9 +76,6 @@ onMounted(async()=>{await load();await openLinkedPallet()});
     <div class="warehouse-heading"><AiAssistant :scope="filters"/><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div>
     <p v-if="message" class="error-text" role="alert">{{message}} <button class="btn btn-secondary" :disabled="loading" @click="load">重试</button></p>
     <p v-if="notice" class="notice" role="status">{{notice}}<button aria-label="关闭提示" @click="notice=''">×</button></p>
-    <div class="warehouse-toolbar">
-      <div class="toolbar-actions"><button class="btn btn-ghost" :disabled="loading||busy" @click="load">{{loading?'刷新中…':'刷新'}}</button></div>
-    </div>
     <section class="stock-results" aria-labelledby="stock-list-title" :aria-busy="loading">
       <div class="stock-filters card">
         <div class="field search-field"><label for="warehouse-search">查找物料或托盘</label><input id="warehouse-search" v-model="filters.query" name="warehouse-search" autocomplete="off" :spellcheck="false" class="input" type="search" placeholder="产品、物料批次、BATCH、生产编号、SKU 或货位…"></div>

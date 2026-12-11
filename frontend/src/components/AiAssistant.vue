@@ -14,7 +14,12 @@ const quick=computed(()=>['关节饮有哪些批次？','当前范围有哪些�
 function clear(){controller?.abort();controller=undefined;busy.value=false;messages.value=[];error.value='';question.value=''}
 watch(()=>JSON.stringify(props.scope),clear);
 onBeforeUnmount(clear);
-async function open(summary=false){dialog.value?.showModal();await nextTick();if(window.matchMedia('(pointer:fine)').matches)input.value?.focus();if(summary)await send('总结当前范围的物料、批次、货位和待盘点情况。')}
+async function open(){dialog.value?.showModal();await nextTick();if(window.matchMedia('(pointer:fine)').matches)input.value?.focus()}
+function composeKeydown(event:KeyboardEvent){
+  if(event.key!=='Enter'||event.shiftKey||event.isComposing||event.keyCode===229)return;
+  event.preventDefault();
+  if(!event.repeat)void send();
+}
 async function send(text=question.value){
   if(busy.value||!text.trim())return;
   const current=new AbortController();controller=current;busy.value=true;error.value='';question.value='';
@@ -68,7 +73,7 @@ async function send(text=question.value){
       <p v-if="busy" role="status">正在核对业务记录…</p>
       <p v-if="error" class="error-text" role="alert">{{error}}</p>
     </div>
-    <form class="ai-compose" @submit.prevent="send()"><label for="ai-question">询问当前范围</label><textarea id="ai-question" name="ai-question" autocomplete="off" :spellcheck="false" ref="input" v-model="question" class="textarea" maxlength="2000" placeholder="例如：22344 批分别放在哪里？" :disabled="busy" required/><div><button type="button" class="btn btn-ghost" @click="clear">清空对话</button><button class="btn btn-primary" :disabled="busy||!question.trim()">{{busy?'查询中…':'发送'}}</button></div></form>
+    <form class="ai-compose" @submit.prevent="send()"><label for="ai-question">询问当前范围</label><textarea id="ai-question" @keydown="composeKeydown" name="ai-question" autocomplete="off" :spellcheck="false" ref="input" v-model="question" class="textarea" maxlength="2000" placeholder="例如：22344 批分别放在哪里？" :disabled="busy" required/><div><button type="button" class="btn btn-ghost" @click="clear">清空对话</button><button class="btn btn-primary" :disabled="busy||!question.trim()">{{busy?'查询中…':'发送'}}</button></div></form>
   </dialog>
 </template>
 <style scoped>
