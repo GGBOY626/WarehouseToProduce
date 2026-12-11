@@ -7,6 +7,21 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 
 class WarehouseUpgradeTest {
+    @Test void rackAisleUpgradePreservesExistingLocationsAndCanBeRepeated() throws Exception {
+        String sql;
+        try(var resource=getClass().getResourceAsStream("/db/migration/V40__add_rack_aisles.sql")){
+            sql=new String(resource.readAllBytes(),StandardCharsets.UTF_8);
+        }
+        try(var connection=DriverManager.getConnection("jdbc:h2:mem:aisles-"+UUID.randomUUID()+";MODE=MySQL");var statement=connection.createStatement()){
+            statement.execute("CREATE TABLE warehouse_area(id BIGINT AUTO_INCREMENT PRIMARY KEY,kind VARCHAR(10),name VARCHAR(60) UNIQUE,lanes INT,rack_row VARCHAR(2),created_at TIMESTAMP,updated_at TIMESTAMP)");
+            statement.execute("INSERT INTO warehouse_area(id,kind,name,lanes,rack_row) VALUES(99,'AISLE','Existing aisle',4,'AA')");
+            statement.execute("CREATE TABLE old_pallet(id BIGINT PRIMARY KEY,area_id BIGINT REFERENCES warehouse_area(id))");
+            statement.execute("INSERT INTO old_pallet VALUES(1,99)");
+            for(int run=0;run<2;run++)for(String part:sql.split(";"))if(!part.isBlank())statement.execute(part);
+            for(String rack:new String[]{"AA","BB","CC","EE","FF","HH","KK","LL","RR","SS"})try(var rows=statement.executeQuery("SELECT COUNT(*) FROM warehouse_area WHERE kind='AISLE' AND rack_row='"+rack+"'")){rows.next();assertThat(rows.getInt(1)).isEqualTo(1);}
+            try(var rows=statement.executeQuery("SELECT a.name,a.lanes FROM old_pallet p JOIN warehouse_area a ON p.area_id=a.id")){assertThat(rows.next()).isTrue();assertThat(rows.getString(1)).isEqualTo("Existing aisle");assertThat(rows.getInt(2)).isEqualTo(4);}
+        }
+    }
     @Test void physicalRackMigrationAddsMissingRRAndSSRows() throws Exception {
         String sql;
         try(var resource=getClass().getResourceAsStream("/db/migration/V32__add_missing_physical_racks.sql")){

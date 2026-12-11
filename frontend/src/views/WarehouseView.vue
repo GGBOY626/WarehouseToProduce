@@ -19,12 +19,12 @@ const route=useRoute(),router=useRouter();
 const data=ref<WarehouseOverview>({areas:[],pallets:[]}),products=ref<Product[]>([]),loading=ref(true),busy=ref(false),message=ref(''),notice=ref('');
 const filters=ref(emptyWarehouseFilters()),loaded=ref(false);
 const areaId=computed(()=>filters.value.areaId),lane=computed({get:()=>filters.value.lane,set:value=>filters.value.lane=value});
-const rackData=computed<WarehouseOverview>(()=>{const areas=data.value.areas.filter(a=>a.kind==='RACK'&&rackOrder.includes(a.name)).sort((a,b)=>rackOrder.indexOf(a.name)-rackOrder.indexOf(b.name));const ids=new Set(areas.map(a=>a.id));return {areas,pallets:data.value.pallets.filter(p=>ids.has(p.areaId))}});
+const rackData=computed<WarehouseOverview>(()=>{const areas=data.value.areas.filter(a=>(a.kind==='RACK'&&rackOrder.includes(a.name))||(a.kind==='AISLE'&&rackOrder.includes(a.rackRow||''))).sort((a,b)=>rackOrder.indexOf(a.rackRow||a.name)-rackOrder.indexOf(b.rackRow||b.name)||a.kind.localeCompare(b.kind));const ids=new Set(areas.map(a=>a.id));return {areas,pallets:data.value.pallets.filter(p=>ids.has(p.areaId))}});
 const selectedArea=computed(()=>rackData.value.areas.find(a=>a.id===areaId.value));
-const racks=computed(()=>rackData.value.areas);
-const orderedAreas=computed(()=>racks.value);
+const racks=computed(()=>rackData.value.areas.filter(a=>a.kind==='RACK'));
+const orderedAreas=computed(()=>rackData.value.areas);
 const visible=computed(()=>sortWarehousePallets(filterWarehousePallets(rackData.value.pallets,rackData.value.areas,filters.value),rackData.value.areas));
-const palletsByLane=computed(()=>Object.fromEntries(['UPPER','MIDDLE','LOWER'].map(lane=>[lane,visible.value.filter(p=>p.lane===lane)])) as Record<string,WarehousePallet[]>);
+const palletsByLane=computed(()=>Object.fromEntries(['UPPER','MIDDLE','LOWER','AISLE'].map(lane=>[lane,visible.value.filter(p=>lane==='AISLE'?p.kind==='AISLE':p.kind==='RACK'&&p.lane===lane)])) as Record<string,WarehousePallet[]>);
 const viewMode=ref<'pallet'|'material'>('pallet');
 const materials=computed(()=>summarizeWarehouse(rackData.value.pallets,rackData.value.areas,filters.value));
 const detailDialog=ref<HTMLDialogElement>(),detailPallet=ref<WarehousePallet>();
@@ -73,11 +73,10 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 </script>
 <template>
   <div class="page wide warehouse-page">
-    <div class="warehouse-heading"><div><p class="eyebrow">固定货架 · 托盘 · 在库物料</p><h1 class="page-title">仓库管理</h1><p class="page-lead">选择货架位置，登记托盘中的产品。</p></div><div class="heading-actions"><AiAssistant :scope="filters"/><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div></div>
+    <div class="warehouse-heading"><AiAssistant :scope="filters"/><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div>
     <p v-if="message" class="error-text" role="alert">{{message}} <button class="btn btn-secondary" :disabled="loading" @click="load">重试</button></p>
     <p v-if="notice" class="notice" role="status">{{notice}}<button aria-label="关闭提示" @click="notice=''">×</button></p>
     <div class="warehouse-toolbar">
-      <p class="scope-note">记录现场库存，数量留空表示待盘点。</p>
       <div class="toolbar-actions"><button class="btn btn-ghost" :disabled="loading||busy" @click="load">{{loading?'刷新中…':'刷新'}}</button></div>
     </div>
     <section class="stock-results" aria-labelledby="stock-list-title" :aria-busy="loading">
@@ -102,7 +101,7 @@ onMounted(async()=>{await load();await openLinkedPallet()});
       <div v-else-if="viewMode==='pallet'?!visible.length:!materials.length" class="card empty"><strong>{{hasFilters?'当前条件下没有托盘':'仓库还没有录入托盘'}}</strong><p>{{hasFilters?'该货位可能尚未录入，或托盘不符合其他筛选条件。':'可直接录入第一个托盘。'}}</p><button v-if="hasFilters" class="btn btn-secondary" @click="clearFilters">清除全部筛选</button></div>
       <WarehouseMaterialSummary v-else-if="viewMode==='material'" :materials="materials"/>
       <div v-else class="pallet-columns">
-        <section v-for="laneName in ['UPPER','MIDDLE','LOWER']" :key="laneName" class="pallet-column" :aria-label="laneLabels[laneName]">
+        <section v-for="laneName in ['UPPER','MIDDLE','LOWER','AISLE']" :key="laneName" class="pallet-column" :aria-label="laneLabels[laneName]">
           <h3>{{laneLabels[laneName]}} <span>{{palletsByLane[laneName]?.length||0}} 托</span></h3>
           <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @remove="requestRemove(p)"/></div>
         </section>
@@ -145,3 +144,5 @@ onMounted(async()=>{await load();await openLinkedPallet()});
   .pallet-column-list{gap:10px}
 }
 </style>
+
+<style scoped>.warehouse-heading{justify-content:space-between}.pallet-columns{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:900px){.pallet-columns{grid-template-columns:1fr}}</style>

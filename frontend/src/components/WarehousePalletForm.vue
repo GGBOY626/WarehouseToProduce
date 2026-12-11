@@ -23,6 +23,10 @@ function hasDraftContent(item:DraftItem){return Boolean(item.productId||item.pro
 const items=ref<DraftItem[]>(props.pallet&&!props.append?props.pallet.items.map(draftItem):[blankItem()]);
 const busy=ref(false),message=ref('');
 const area=computed(()=>props.areas.find(a=>a.id===areaId.value));
+const rackAreas=computed(()=>props.areas.filter(a=>a.kind==='RACK'));
+const selectedRack=computed(()=>area.value?.kind==='RACK'?area.value:props.areas.find(a=>a.kind==='RACK'&&a.name===area.value?.rackRow));
+const rackId=computed({get:()=>selectedRack.value?.id,set:(id:number|undefined)=>{if(id){areaId.value=id;changeArea()}}});
+const level=computed({get:()=>area.value?.kind==='AISLE'?'AISLE':lane.value,set:(value:string)=>{if(value==='AISLE'){const aisle=props.areas.find(a=>a.kind==='AISLE'&&a.rackRow===selectedRack.value?.name);if(aisle){areaId.value=aisle.id;lane.value=areaLanes(aisle)[0]!}}else{if(selectedRack.value)areaId.value=selectedRack.value.id;lane.value=value}suggestPosition()}});
 const lanes=computed(()=>areaLanes(area.value));
 const customPosition=ref(false);
 const quantityUnits=['个','盒','箱'];
@@ -78,8 +82,8 @@ async function save(continueEntry=false){
     <p v-if="message" class="error-text" role="alert">{{message}}</p>
     <fieldset :disabled="busy"><legend class="sr-only">托盘资料</legend>
       <div v-if="!props.append" class="location-fields">
-        <div class="field"><label for="pallet-area">库区</label><select id="pallet-area" v-model="areaId" class="select" required @change="changeArea"><option v-for="a in areas" :key="a.id" :value="a.id">{{a.rackRow?`${a.rackRow} 排旁 · `:''}}{{a.name}}{{a.kind==='RACK'?' 排':''}}</option></select></div>
-        <div class="field"><label for="pallet-lane">{{area?.kind==='RACK'?'层位':'排位'}}</label><select id="pallet-lane" v-model="lane" class="select" required @change="suggestPosition"><option v-for="l in lanes" :key="l" :value="l">{{laneLabels[l]}}</option></select></div>
+        <div class="field"><label for="pallet-area">库区</label><select id="pallet-area" v-model="rackId" class="select" required @change="changeArea"><option v-for="a in rackAreas" :key="a.id" :value="a.id">{{a.rackRow?`${a.rackRow} 排旁 · `:''}}{{a.name}}{{a.kind==='RACK'?' 排':''}}</option></select></div>
+        <div class="field"><label for="pallet-lane">层位</label><select id="pallet-lane" v-model="level" class="select" required><option value="UPPER">上层</option><option value="MIDDLE">中层</option><option value="LOWER">下层</option><option value="AISLE">过道</option></select><select v-if="level==='AISLE'" v-model="lane" class="select" aria-label="过道排位" @change="suggestPosition"><option v-for="l in lanes" :key="l" :value="l">{{laneLabels[l]}}</option></select></div>
         <div class="field"><label for="pallet-position">位置序号</label><template v-if="area?.kind==='RACK'"><select v-if="!customPosition" id="pallet-position" v-model.number="position" class="select" required><option v-for="number in rackPositions" :key="number" :value="number">{{String(number).padStart(2,'0')}}</option></select><input v-else id="pallet-position" v-model.number="position" class="input" type="number" :min="positionStart" :max="rackEnd" step="1" required><button class="text-button" type="button" @click="customPosition=!customPosition">{{customPosition?'从序号列表选择':'手动输入序号'}}</button></template><input v-else id="pallet-position" v-model.number="position" class="input" type="number" min="1" max="9999" step="1" required></div>
       </div>
       <p v-if="!props.append" class="location-preview" :class="{conflict:occupied}">{{area?.kind==='RACK'?`${area.name}-${String(position).padStart(2,'0')}`:`${area?.name} / ${position} 号`}} / {{laneLabels[lane]}} <b v-if="occupied">· 已有托盘</b></p>

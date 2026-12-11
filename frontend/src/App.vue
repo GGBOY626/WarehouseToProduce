@@ -19,14 +19,14 @@ const current=(path:string)=>path==='/' ? route.path==='/'||route.path.startsWit
 <template>
   <div class="app-shell">
     <a class="skip-link" href="#main-content">跳到主要内容</a>
-    <header class="app-header">
+    <header v-if="!isWarehouseRoute" class="app-header">
       <RouterLink to="/" class="brand" aria-label="返回首页"><span class="brand-mark">仓</span><span class="brand-name">仓库 ↔ 生产车间</span></RouterLink>
       <nav class="header-nav" aria-label="主要功能"><RouterLink to="/" :class="{current:current('/')}">流转记录</RouterLink><RouterLink to="/production-tasks">生产任务</RouterLink><RouterLink to="/products">产品管理</RouterLink><RouterLink to="/warehouse">仓库管理</RouterLink></nav>
       <nav class="header-actions" aria-label="管理与账户"><RouterLink to="/reports">导出 PDF</RouterLink><template v-if="!isWarehouseRoute"><button v-if="authenticated" type="button" @click="signOut">退出登录</button><RouterLink v-else to="/login">登录</RouterLink></template></nav>
     </header>
     <p v-if="authError" class="toast" role="alert">{{authError}}</p>
     <main id="main-content" tabindex="-1"><RouterView/></main>
-    <nav class="bottom-nav" aria-label="主要功能">
+    <nav v-if="!isWarehouseRoute" class="bottom-nav" aria-label="主要功能">
       <RouterLink to="/" :class="{current:current('/')}" :aria-current="current('/')?'page':undefined"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h13m0 0-3-3m3 3-3 3M20 17H7m0 0 3-3m-3 3 3 3" /></svg><span>流转记录</span></RouterLink>
       <RouterLink to="/production-tasks" :class="{current:current('/production-tasks')}" :aria-current="current('/production-tasks')?'page':undefined"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4" /></svg><span>生产任务</span></RouterLink>
       <RouterLink to="/products" :class="{current:current('/products')}" :aria-current="current('/products')?'page':undefined"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5L12 12l8-4.5M12 12v9" /></svg><span>产品管理</span></RouterLink>
