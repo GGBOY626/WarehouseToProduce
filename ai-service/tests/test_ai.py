@@ -40,6 +40,10 @@ def call(name='get_warehouse_material_summary', args=None):
     return response([types.Part(function_call=types.FunctionCall(name=name, args=args or {}, id='call-1'), thought_signature=b'test-signature')])
 
 
+def calls(*names):
+    return response([types.Part(function_call=types.FunctionCall(name=name, args={}, id=f'call-{index}'), thought_signature=b'test-signature') for index,name in enumerate(names)])
+
+
 def final(text='{"evidence_ids":[0]}'):
     return response([types.Part.from_text(text=text)])
 
@@ -129,12 +133,15 @@ async def test_only_transient_server_error_retries_once():
 
 @pytest.mark.asyncio
 async def test_tool_call_and_round_limits():
-    c, _ = client(call(), call())
+    c, _ = client(calls('get_warehouse_material_summary','get_pending_inventory'))
     with pytest.raises(AiError, match='TOOL_LIMIT'):
         await answer(request(), settings(max_tool_calls=1), c, AsyncMock(return_value=result()))
-    c, _ = client(call())
+    c, _ = client(call('search_products'))
     with pytest.raises(AiError, match='ROUND_LIMIT'):
         await answer(request(), settings(max_rounds=1), c, AsyncMock(return_value=result()))
+    c, generate = client(call())
+    reply = await answer(request(), settings(max_rounds=1), c, AsyncMock(return_value=result()))
+    assert reply.results and generate.await_count == 1
 
 
 @pytest.mark.asyncio
@@ -222,7 +229,7 @@ async def test_real_sdk_serializes_manual_function_cycle_over_mock_http():
     try:
         reply = await answer(request(row='A'),settings(),sdk,AsyncMock(return_value=result()))
         assert reply.results[0].inventory.materialCount == 0
-        assert len(sent) == 2
+        assert len(sent) == 1
     finally:
         await sdk.aio.aclose()
         sdk.close()

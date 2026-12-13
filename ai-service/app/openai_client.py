@@ -34,6 +34,8 @@ async def answer_openai(request: ChatRequest, settings: Settings, executor=execu
                 result=await executor(settings,request.ticket,call.function.name,json.loads(call.function.arguments or '{}'))
                 results.append(result)
                 messages.append({'role':'tool','tool_call_id':call.id,'content':json.dumps({**result.model_dump(mode='json'),'evidence':statements(results)},ensure_ascii=False)})
+            if any(call.function.name != 'search_products' for call in message.tool_calls):
+                return ChatResponse(answer='\n'.join(statements(results)),results=results)
         raise AiError('ROUND_LIMIT','查询轮次超过上限，请缩小问题范围。',422)
     except RateLimitError: raise AiError('OPENAI_QUOTA','AI 配额或频率受限，请稍后重试。',429)
     except APITimeoutError: raise AiError('OPENAI_TIMEOUT','AI 请求超时，请稍后重试。',504)

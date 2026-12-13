@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { askAi, type AiScope, type AiReply } from '../api/ai';
-import { aiAmount, aiRecordLink, aiScopeLabel } from '../utils/ai';
+import { aiAmount, aiRecordLink } from '../utils/ai';
 import { errorMessage } from '../api/http';
 import { showDateTime } from '../utils/time';
 const props=defineProps<{scope:AiScope}>();
@@ -9,8 +9,7 @@ const dialog=ref<HTMLDialogElement>(),input=ref<HTMLTextAreaElement>(),log=ref<H
 const question=ref(''),busy=ref(false),error=ref('');
 const messages=ref<{question:string;reply?:AiReply}[]>([]);
 let controller:AbortController|undefined;
-const scopeLabel=computed(()=>aiScopeLabel(props.scope));
-const quick=computed(()=>['关节饮有哪些批次？','当前范围有哪些托盘？','哪些物料待盘点？']);
+const quick=['助眠饮在哪儿？','三重劲燃粉在哪儿？','WhatApoo在哪儿？'];
 function clear(){controller?.abort();controller=undefined;busy.value=false;messages.value=[];error.value='';question.value=''}
 watch(()=>JSON.stringify(props.scope),clear);
 onBeforeUnmount(clear);
@@ -36,10 +35,9 @@ async function send(text=question.value){
   </div>
   <dialog ref="dialog" class="ai-drawer" aria-labelledby="ai-title" @close="controller?.abort()">
     <header class="ai-heading"><div><span class="hint">只读库存助手</span><h2 id="ai-title">问AI</h2></div><button class="btn btn-secondary" @click="dialog?.close()">关闭</button></header>
-    <div class="ai-scope"><strong>查询范围</strong><p>{{scopeLabel}}</p><small>跟随页面筛选。查询全仓请关闭此窗口并清除页面筛选。</small></div>
     <div class="ai-quick"><button v-for="q in quick" :key="q" :disabled="busy" @click="send(q)">{{q}}</button></div>
     <div ref="log" class="ai-log" role="log" aria-live="polite" :aria-busy="busy">
-      <p v-if="!messages.length" class="hint">输入物料、批次或业务问题。数量以查询时的已录入记录为准，每次提问重新查询。</p>
+      <p v-if="!messages.length" class="hint">输入物料名称或批号，查询托盘、库位和已录入数量。</p>
       <article v-for="(message,index) in messages" :key="index" class="ai-turn">
         <p class="ai-question">{{message.question}}</p>
         <template v-if="message.reply">
@@ -49,14 +47,14 @@ async function send(text=question.value){
             <template v-if="result.inventory">
               <p class="ai-count">{{result.inventory.materialCount}} 种物料 · {{result.inventory.palletCount}} 托 · {{result.inventory.pendingPalletCount}} 托待盘点</p>
               <p v-if="result.inventory.detailsOmitted" class="hint">总项数覆盖完整范围；明细过多，请指定物料、批次或缩小位置范围。</p>
-              <p v-else-if="!result.inventory.materials.length" class="hint">当前条件未查到已录入物料，请核对范围或关键词。</p>
+              <p v-else-if="!result.inventory.materials.length" class="hint">系统台账里没有查到这个物料，可能尚未录入。可以再核对名称或批号，也可以到过道或仓库角落继续找找。</p>
               <article v-for="(material,mi) in result.inventory.materials" :key="mi" class="ai-material">
                 <h3>{{material.name}} <small>{{material.code||'编码未录入'}}{{material.productId?` · 产品 #${material.productId}`:''}}</small></h3>
                 <strong class="mono">{{aiAmount(material)}}</strong>
                 <p class="hint">{{material.palletIds.length}} 托<template v-if="material.pending"> · {{material.pending}} 项待盘点</template><template v-if="material.unitUnknown"> · {{material.unitUnknown}} 项单位未录入</template></p>
-                <details v-for="(batch,bi) in material.batches" :key="bi" class="ai-batch">
+                <details v-for="(batch,bi) in material.batches" :key="bi" class="ai-batch" open>
                   <summary><span>{{batch.missing?'': '批次 '}}{{batch.label}}</span><strong>{{aiAmount(batch)}}</strong><span v-if="batch.pending" class="status warn">{{batch.pending}} 项待盘点</span></summary>
-                  <div v-for="(location,li) in batch.locations" :key="li" class="ai-location"><b>{{location.location}}</b><p>{{aiAmount(location)}}<span v-if="location.pending"> · {{location.pending}} 项待盘点</span><span v-if="location.unitUnknown"> · 单位待确认</span></p><p v-if="location.rawBatches.length" class="hint">原料批号：{{location.rawBatches.join('、')}}</p><RouterLink v-for="palletId in location.palletIds" :key="palletId" class="link" :to="aiRecordLink('pallet',palletId)" @click="dialog?.close()">查看托盘 #{{palletId}} ↗ </RouterLink></div>
+                  <div v-for="(location,li) in batch.locations" :key="li" class="ai-location"><b>库位：{{location.location}}</b><p>{{aiAmount(location)}}<span v-if="location.pending"> · {{location.pending}} 项待盘点</span><span v-if="location.unitUnknown"> · 单位待确认</span></p><p v-if="location.rawBatches.length" class="hint">原料批号：{{location.rawBatches.join('、')}}</p><RouterLink v-for="(palletId,pi) in location.palletIds" :key="palletId" class="link" :to="aiRecordLink('pallet',palletId)" @click="dialog?.close()">托盘 #{{palletId}}<template v-if="location.pallets[pi]"> · {{location.pallets[pi]}}</template> ↗</RouterLink></div>
                 </details>
               </article>
             </template>
@@ -73,7 +71,7 @@ async function send(text=question.value){
       <p v-if="busy" role="status">正在核对业务记录…</p>
       <p v-if="error" class="error-text" role="alert">{{error}}</p>
     </div>
-    <form class="ai-compose" @submit.prevent="send()"><label for="ai-question">询问当前范围</label><textarea id="ai-question" @keydown="composeKeydown" name="ai-question" autocomplete="off" :spellcheck="false" ref="input" v-model="question" class="textarea" maxlength="2000" placeholder="例如：22344 批分别放在哪里？" :disabled="busy" required/><div><button type="button" class="btn btn-ghost" @click="clear">清空对话</button><button class="btn btn-primary" :disabled="busy||!question.trim()">{{busy?'查询中…':'发送'}}</button></div></form>
+    <form class="ai-compose" @submit.prevent="send()"><label for="ai-question">问物料名称或批号</label><textarea id="ai-question" @keydown="composeKeydown" name="ai-question" autocomplete="off" :spellcheck="false" ref="input" v-model="question" class="textarea" maxlength="2000" placeholder="例如：助眠饮在哪个托盘、哪个库位？" :disabled="busy" required/><div><button type="button" class="btn btn-ghost" @click="clear">清空对话</button><button class="btn btn-primary" :disabled="busy||!question.trim()">{{busy?'查询中…':'发送'}}</button></div></form>
   </dialog>
 </template>
 <style scoped>

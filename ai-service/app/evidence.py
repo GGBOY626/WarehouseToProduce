@@ -9,8 +9,8 @@ def statements(results: list[ToolResult]) -> list[str]:
         if stock is not None:
             if stock.detailsOmitted:
                 lines.append('当前范围明细过多，仅展示完整范围的总项数；请指定物料、批次或更小的货位范围后查看数量与位置明细。')
-            lines.append(f'当前已录入托盘台账：查询范围内有 {stock.materialCount} 种物料、{stock.palletCount} 托盘，其中 {stock.pendingPalletCount} 托含待盘点数量。')
-            lines.append('已确认数量按原单位分别展示；待盘点和单位未录入的数量不计入确认总量。未查询到记录不代表现场没有库存。')
+            lines.append(f'查询结果：已录入 {stock.materialCount} 种物料、{stock.palletCount} 个托盘；其中 {stock.pendingPalletCount} 个托盘含待盘点数量。')
+            lines.append('已确认数量按原单位分别展示；待盘点和单位未录入的数量不计入确认总量。台账没有记录只表示系统未录入，不代表现场没有库存。')
         task = result.task
         if task is not None:
             lines.append('备料进度取各物料净发料与需求比例的平均值；净发料为发料减退料，仅有效记录计入。任务完成状态由员工确认。')
