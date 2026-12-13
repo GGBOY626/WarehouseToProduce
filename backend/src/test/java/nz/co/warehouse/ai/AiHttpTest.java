@@ -16,6 +16,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class AiHttpTest {
+    @Test void productSearchToolReturnsInventoryLocationsInsteadOfBeingRejected() throws Exception {
+        var access=new AiAccess();String token="test-only-token-longer-than-32-characters";
+        ReflectionTestUtils.setField(access,"token",token);ReflectionTestUtils.setField(access,"enabled",true);
+        var warehouse=mock(WarehouseService.class);when(warehouse.overview()).thenReturn(new WarehouseService.Overview(List.of(),List.of()));
+        var request=new MockHttpServletRequest();request.getSession().setAttribute(AuthController.AUTH_SESSION_KEY,true);
+        String ticket=access.issue(request,new AiDtos.Scope("","","",null,"",false,null));
+        var mvc=MockMvcBuilders.standaloneSetup(new AiToolsController(access,warehouse,mock(ProductionTaskService.class),new ObjectMapper())).setControllerAdvice(new GlobalExceptionHandler()).build();
+        String body="{\"ticket\":\""+ticket+"\",\"name\":\"search_products\",\"filters\":{\"query\":\"助眠饮\"}}";
+        mvc.perform(post("/internal/ai/tools").header("Authorization","Bearer "+token).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.inventory.materialCount").value(0)).andExpect(jsonPath("$.inventory.detailsOmitted").value(false));
+        verify(warehouse).overview();
+    }
+
     @Test void badAiConfigurationDoesNotBlockWarehouseReadOrWrite() throws Exception {
         for(String token:List.of("", "test-only-token-longer-than-32-characters")) {
             var access=new AiAccess();

@@ -34,12 +34,17 @@ public class WarehouseService {
     }
     public record SaveRequest(@NotBlank @Size(max=60) String code,@NotNull Long areaId,@NotBlank String lane,
                               @Min(1) @Max(9999) int position,@Size(max=2000) String notes,
-                              @NotEmpty @Size(max=50) List<@Valid ItemRequest> items,@PositiveOrZero Long version) {}
+                              @NotEmpty @Size(max=50) List<@Valid ItemRequest> items,@Size(max=10) List<@Positive Long> photoIds,@PositiveOrZero Long version) {
+        public SaveRequest(String code,Long areaId,String lane,int position,String notes,List<ItemRequest> items,Long version){this(code,areaId,lane,position,notes,items,null,version);}
+    }
+    public record PalletPhotoResponse(Long id,String url) {}
     public record ItemResponse(Long productId,String productName,String materialCode,String productionNumber,String batch,String unit,Long quantity,Integer cartons,String rawMaterialBatch,Long photoId,String photoUrl,Integer unitsPerCarton,Integer boxesPerCarton,Integer unitsPerBox,boolean finished) {
         public ItemResponse(Long productId,String productName,String materialCode,String batch,String unit,Long quantity,Integer cartons,String rawMaterialBatch,Long photoId,String photoUrl,Integer unitsPerCarton,Integer boxesPerCarton,Integer unitsPerBox,boolean finished){this(productId,productName,materialCode,null,batch,unit,quantity,cartons,rawMaterialBatch,photoId,photoUrl,unitsPerCarton,boxesPerCarton,unitsPerBox,finished);}
     }
     public record PalletResponse(Long id,String code,Long areaId,String areaName,WarehouseArea.Kind kind,String lane,int position,
-                                 String location,String notes,List<ItemResponse> items,long version,Instant createdAt,Instant updatedAt) {}
+                                 String location,String notes,List<ItemResponse> items,List<PalletPhotoResponse> photos,long version,Instant createdAt,Instant updatedAt) {
+        public PalletResponse(Long id,String code,Long areaId,String areaName,WarehouseArea.Kind kind,String lane,int position,String location,String notes,List<ItemResponse> items,long version,Instant createdAt,Instant updatedAt){this(id,code,areaId,areaName,kind,lane,position,location,notes,items,List.of(),version,createdAt,updatedAt);}
+    }
     public record Overview(List<AreaResponse> areas,List<PalletResponse> pallets) {}
     public record History(List<WarehouseEvent> content,int totalPages,long totalElements) {}
 
@@ -109,6 +114,13 @@ public class WarehouseService {
             i.setBatch(blank(input.batch()));i.setQuantity(input.quantity());i.setCartons(input.cartons());i.setUnitsPerCarton(input.unitsPerCarton());i.setBoxesPerCarton(input.boxesPerCarton());i.setUnitsPerBox(input.unitsPerBox());i.setFinished(input.finished());items.add(i);
         }
         p.setCode(r.code().trim());p.setArea(a);p.setLane(r.lane());p.setPosition(r.position());p.setNotes(blank(r.notes()));p.getItems().clear();p.getItems().addAll(items);
+        if(r.photoIds()!=null){
+            var photoIds=new LinkedHashSet<>(r.photoIds());
+            if(photoIds.size()>10)throw BusinessException.badRequest("PALLET_PHOTO_LIMIT","每个托盘最多添加 10 张照片。");
+            p.getPhotos().removeIf(link->!photoIds.contains(link.getPhoto().getId()));
+            var currentPhotoIds=new HashSet<Long>();p.getPhotos().forEach(link->currentPhotoIds.add(link.getPhoto().getId()));
+            for(Long photoId:photoIds)if(!currentPhotoIds.contains(photoId)){var link=new WarehousePalletPhoto();link.setPallet(p);link.setPhoto(photos.retain(photoId));p.getPhotos().add(link);}
+        }
     }
     private WarehouseArea area(long id){return areas.lockById(id).orElseThrow(()->BusinessException.notFound("AREA_NOT_FOUND","找不到库区，请刷新后重试。"));}
     private WarehousePallet pallet(long id){return pallets.findById(id).orElseThrow(()->BusinessException.notFound("PALLET_NOT_FOUND","找不到托盘，请刷新后重试。"));}
@@ -122,7 +134,7 @@ public class WarehouseService {
     private PalletResponse response(WarehousePallet p){
         var a=p.getArea();String lane=switch(p.getLane()){case "UPPER"->"上层";case "MIDDLE"->"中层";case "LOWER"->"下层";case "LEFT_1"->"左一";case "LEFT_2"->"左二";case "RIGHT_1"->"右一";default->"右二";};
         String location=a.getKind()==WarehouseArea.Kind.RACK?a.getName()+"-"+String.format("%02d",p.getPosition())+" / "+lane:(a.getRackRow()==null?"":a.getRackRow()+" 排旁 · ")+a.getName()+" / "+lane+" / "+String.format("%02d",p.getPosition());
-        return new PalletResponse(p.getId(),p.getCode(),a.getId(),a.getName(),a.getKind(),p.getLane(),p.getPosition(),location,p.getNotes(),p.getItems().stream().map(i->new ItemResponse(i.getProduct()==null?null:i.getProduct().canonicalId(),i.getProductName(),i.getMaterialCode(),i.getProductionNumber(),i.getBatch(),i.getUnit(),i.getQuantity(),i.getCartons(),i.getRawMaterialBatch(),i.getPhoto()==null?null:i.getPhoto().getId(),WarehousePhotoService.url(i.getPhoto()==null?null:i.getPhoto().getId()),i.getUnitsPerCarton(),i.getBoxesPerCarton(),i.getUnitsPerBox(),i.isFinished())).toList(),p.getVersion(),p.getCreatedAt(),p.getUpdatedAt());
+        return new PalletResponse(p.getId(),p.getCode(),a.getId(),a.getName(),a.getKind(),p.getLane(),p.getPosition(),location,p.getNotes(),p.getItems().stream().map(i->new ItemResponse(i.getProduct()==null?null:i.getProduct().canonicalId(),i.getProductName(),i.getMaterialCode(),i.getProductionNumber(),i.getBatch(),i.getUnit(),i.getQuantity(),i.getCartons(),i.getRawMaterialBatch(),i.getPhoto()==null?null:i.getPhoto().getId(),WarehousePhotoService.url(i.getPhoto()==null?null:i.getPhoto().getId()),i.getUnitsPerCarton(),i.getBoxesPerCarton(),i.getUnitsPerBox(),i.isFinished())).toList(),p.getPhotos().stream().map(link->new PalletPhotoResponse(link.getPhoto().getId(),WarehousePhotoService.url(link.getPhoto().getId()))).toList(),p.getVersion(),p.getCreatedAt(),p.getUpdatedAt());
     }
     private void audit(WarehousePallet p,String action,String description,PalletResponse before,PalletResponse after){
         var e=new WarehouseEvent();if(p!=null){e.setPalletId(p.getId());e.setPalletCode(p.getCode());}e.setAction(action);e.setDescription(description);

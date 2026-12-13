@@ -44,7 +44,10 @@ public class AiController {
                     case "GEMINI_KEY_MISSING"->"尚未配置 Gemini API Key，请在 Python AI 服务环境中填写。";
                     case "GEMINI_PERMISSION"->"Gemini 密钥或模型访问权限无效，请检查 AI Studio 配置。";
                     case "AI_DISABLED"->"AI 功能已关闭，普通仓库功能仍可使用。";
-                    case "TOOL_SCOPE","TOOL_SIZE","CONTEXT_LIMIT","TOKEN_LIMIT","TOOL_LIMIT","ROUND_LIMIT"->"查询范围过大或超过调用上限，请指定物料、批次或缩小货位范围。";
+                    case "TOOL_SCOPE"->"当前页面筛选条件不适用于这个问题，请调整页面筛选后重试。";
+                    case "TOOL_SIZE"->"查询结果较多，请补充具体物料名称、批号或货位。";
+                    case "CONTEXT_LIMIT","TOKEN_LIMIT"->"问题或查询内容过长，请缩短问题并指定物料、批号或货位。";
+                    case "TOOL_LIMIT","ROUND_LIMIT"->"AI 查询步骤过多，请用一个物料名称、批号或货位重新提问。";
                     case "TOOL_AUTH","INTERNAL_CONFIG"->"AI 内部认证未配置或已失效，请检查两端的内部 Token 并重新提问。";
                     case "INVALID_ARGUMENTS","INVALID_TOOL","MODEL_EMPTY"->"AI 未生成有效查询，请明确物料、批号或位置后重试。";
                     default->message;

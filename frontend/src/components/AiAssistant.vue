@@ -31,7 +31,7 @@ async function send(text=question.value){
 </script>
 <template>
   <div class="ai-launch">
-    <button class="btn btn-primary" @click="open()">问AI</button>
+    <button class="btn btn-primary ai-launch-button" @click="open()"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.75A2.75 2.75 0 0 1 5.75 2h8.5A2.75 2.75 0 0 1 17 4.75v6.5A2.75 2.75 0 0 1 14.25 14H9l-4.5 3v-3.18A2.75 2.75 0 0 1 3 11.25z"/><path d="M6.5 7.5h7M6.5 10.5h4"/></svg><span>问 AI</span></button>
   </div>
   <dialog ref="dialog" class="ai-drawer" aria-labelledby="ai-title" @close="controller?.abort()">
     <header class="ai-heading"><div><span class="hint">只读库存助手</span><h2 id="ai-title">问AI</h2></div><button class="btn btn-secondary" @click="dialog?.close()">关闭</button></header>

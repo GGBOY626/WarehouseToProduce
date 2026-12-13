@@ -88,6 +88,20 @@ class WarehouseIntegrationTest {
         assertThat(service.history(p.id(),0).content()).anySatisfy(e->assertThat(e.getBeforeState()).contains("RAW-77",photo.url()));
         mvc.perform(get(photo.url())).andExpect(status().isOk());
     }
+    @Test void palletSupportsOptionalGalleryPhotosAcrossCreateEditAndHistory() throws Exception {
+        var first=photos.upload(new org.springframework.mock.web.MockMultipartFile("file","one.png","image/png",image()));
+        var second=photos.upload(new org.springframework.mock.web.MockMultipartFile("file","two.png","image/png",image()));
+        var item=manual("photo-pallet",null,null,null,5).items();
+        var created=service.create(new WarehouseService.SaveRequest("Pallet-photo-1",rack.getId(),"LOWER",5,"",item,List.of(first.id()),null));
+        assertThat(created.photos()).extracting(WarehouseService.PalletPhotoResponse::id).containsExactly(first.id());
+        var edited=service.update(created.id(),new WarehouseService.SaveRequest(created.code(),rack.getId(),"LOWER",5,"",item,List.of(first.id(),second.id()),created.version()));
+        assertThat(edited.photos()).extracting(WarehouseService.PalletPhotoResponse::id).containsExactly(first.id(),second.id());
+        var removed=service.update(created.id(),new WarehouseService.SaveRequest(created.code(),rack.getId(),"LOWER",5,"",item,List.of(),edited.version()));
+        assertThat(removed.photos()).isEmpty();
+        assertThat(service.history(created.id(),0).content()).anySatisfy(event->assertThat(event.getBeforeState()).contains(second.url()));
+        mvc.perform(get(first.url())).andExpect(status().isOk());
+        mvc.perform(get(second.url())).andExpect(status().isOk());
+    }
     @Test void photoUploadIsPublicRejectsNonImagesAndCleansUnsavedUploads() throws Exception {
         var file=new org.springframework.mock.web.MockMultipartFile("file","sample.png","image/png",image());
         mvc.perform(multipart("/api/warehouse/photos").file(new org.springframework.mock.web.MockMultipartFile("file","fake.jpg","image/jpeg","not an image".getBytes()))).andExpect(status().isBadRequest());

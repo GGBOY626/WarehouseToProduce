@@ -111,11 +111,11 @@ onMounted(async()=>{await load();await openLinkedPallet()});
       <div v-else class="pallet-columns">
         <section v-for="laneName in ['UPPER','MIDDLE','LOWER','AISLE']" :key="laneName" class="pallet-column" :aria-label="laneLabels[laneName]">
           <h3>{{laneLabels[laneName]}} <span>{{palletsByLane[laneName]?.length||0}} 托</span></h3>
-          <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @remove="requestRemove(p)"/></div>
+          <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @photos="openForm(p)" @remove="requestRemove(p)"/></div>
         </section>
       </div>
     </section>
-    <dialog ref="detailDialog" @close="clearPalletLink" class="warehouse-dialog" aria-labelledby="pallet-detail-title"><header class="dialog-heading"><h2 id="pallet-detail-title">托盘详情</h2><button class="btn btn-secondary" @click="detailDialog?.close()">关闭</button></header><WarehousePalletCard v-if="detailPallet" :pallet="detailPallet" :busy="busy||loading" :interactive="false" @append="detailDialog?.close();openForm(detailPallet,true)" @duplicate="detailDialog?.close();openForm(detailPallet,false,true)" @edit="detailDialog?.close();openForm(detailPallet)" @remove="detailDialog?.close();requestRemove(detailPallet)"/></dialog>
+    <dialog ref="detailDialog" @close="clearPalletLink" class="warehouse-dialog" aria-labelledby="pallet-detail-title"><header class="dialog-heading"><h2 id="pallet-detail-title">托盘详情</h2><button class="btn btn-secondary" @click="detailDialog?.close()">关闭</button></header><WarehousePalletCard v-if="detailPallet" :pallet="detailPallet" :busy="busy||loading" :interactive="false" @append="detailDialog?.close();openForm(detailPallet,true)" @duplicate="detailDialog?.close();openForm(detailPallet,false,true)" @edit="detailDialog?.close();openForm(detailPallet)" @photos="detailDialog?.close();openForm(detailPallet)" @remove="detailDialog?.close();requestRemove(detailPallet)"/></dialog>
     <dialog ref="removeDialog" class="warehouse-dialog remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-description" @cancel="busy&&$event.preventDefault()">
       <h2 id="remove-title">移除这个托盘？</h2>
       <div v-if="removing" class="remove-summary"><p>{{removing.location}}</p><ul><li v-for="(item,index) in removing.items" :key="index">{{item.productName}} · {{item.quantity==null?'数量未知':`${item.quantity.toLocaleString()} ${item.unit||''}`}}</li></ul></div>
@@ -159,8 +159,9 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 .warehouse-heading>.btn{min-height:46px;border-radius:9px;padding:11px 20px;font-size:14px;white-space:nowrap}
 .warehouse-heading>.btn:last-child{justify-self:end}
 .warehouse-heading :deep(.ai-launch){margin:0}
-.warehouse-heading :deep(.ai-launch button){min-height:42px;border:1px solid #d5e0e7;border-radius:9px;padding:9px 16px;background:#fff;color:#174a68;box-shadow:0 1px 2px #17364b08;font-size:14px;font-weight:650}
-.warehouse-heading :deep(.ai-launch button:hover){background:#f4f8fa;border-color:#b9cbd6}
+.warehouse-heading :deep(.ai-launch button.ai-launch-button){display:inline-flex;align-items:center;gap:9px;min-height:46px;border:1px solid #9ab4c4;border-radius:9px;padding:10px 17px;background:#eaf2f7;color:#123e59;box-shadow:0 2px 5px #17364b12;font-size:15px;font-weight:750}
+.warehouse-heading :deep(.ai-launch button.ai-launch-button:hover){background:#dcebf3;border-color:#789eb3;box-shadow:0 3px 8px #17364b1a}
+.warehouse-heading :deep(.ai-launch button.ai-launch-button svg){width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .warehouse-brand{display:grid;justify-items:center;gap:3px;text-align:center;white-space:nowrap}
 .warehouse-brand strong{color:#0f2942;font-size:21px;font-weight:750;letter-spacing:1px;line-height:1.2}
 .warehouse-brand span{color:#64748b;font-size:12px;line-height:1.3}

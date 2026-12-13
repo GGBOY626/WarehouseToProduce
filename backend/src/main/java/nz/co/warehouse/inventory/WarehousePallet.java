@@ -19,6 +19,8 @@ public class WarehousePallet extends PersistentEntity {
     public void setUpdatedAtForInventory(java.time.Instant value){updatedAt=value;}
     @OneToMany(mappedBy="pallet",cascade=CascadeType.ALL,orphanRemoval=true)
     @OrderBy("id ASC") private List<StockItem> items=new ArrayList<>();
+    @OneToMany(mappedBy="pallet",cascade=CascadeType.ALL,orphanRemoval=true)
+    @OrderBy("id ASC") private List<WarehousePalletPhoto> photos=new ArrayList<>();
 
     @Entity(name="WarehouseStockItem") @Table(name="warehouse_stock_item") @Getter @Setter @NoArgsConstructor
     public static class StockItem {

@@ -136,10 +136,7 @@ async def test_tool_call_and_round_limits():
     c, _ = client(calls('get_warehouse_material_summary','get_pending_inventory'))
     with pytest.raises(AiError, match='TOOL_LIMIT'):
         await answer(request(), settings(max_tool_calls=1), c, AsyncMock(return_value=result()))
-    c, _ = client(call('search_products'))
-    with pytest.raises(AiError, match='ROUND_LIMIT'):
-        await answer(request(), settings(max_rounds=1), c, AsyncMock(return_value=result()))
-    c, generate = client(call())
+    c, generate = client(call('search_products'))
     reply = await answer(request(), settings(max_rounds=1), c, AsyncMock(return_value=result()))
     assert reply.results and generate.await_count == 1
 

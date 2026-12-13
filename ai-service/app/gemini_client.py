@@ -112,8 +112,7 @@ async def answer(request: ChatRequest, settings: Settings, client=None, executor
                 contents.append(types.Content(role='user', parts=parts))
                 # The verified tool result already contains the complete facts rendered by Vue.
                 # Skip a second model round that only selects server-authored evidence sentences.
-                if any(function.name != 'search_products' for function in functions):
-                    return ChatResponse(answer='\n'.join(statements(results)), results=results)
+                return ChatResponse(answer='\n'.join(statements(results)), results=results)
             raise AiError('ROUND_LIMIT', '查询轮数超过上限，请缩小问题范围。', 422)
     except TimeoutError:
         failure = 'REQUEST_TIMEOUT'

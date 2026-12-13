@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import type { WarehousePallet } from '../types/warehouse';
 const props=withDefaults(defineProps<{pallet:WarehousePallet;busy:boolean;interactive?:boolean;collapseItems?:boolean}>(),{interactive:true,collapseItems:false});
-const emit=defineEmits<{detail:[];append:[];duplicate:[];edit:[];remove:[]}>();
+const emit=defineEmits<{detail:[];append:[];duplicate:[];edit:[];photos:[];remove:[]}>();
 const pending=computed(()=>props.pallet.items.some(item=>item.quantity==null));
 const expanded=ref(false);
 const visibleItems=computed(()=>props.collapseItems&&!expanded.value?props.pallet.items.slice(0,2):props.pallet.items);
@@ -10,7 +10,11 @@ const visibleItems=computed(()=>props.collapseItems&&!expanded.value?props.palle
 <template>
   <article class="pallet-card card" :class="{clickable:interactive!==false}">
     <button v-if="interactive!==false" class="card-detail" aria-label="查看托盘详情" @click="emit('detail')"/>
-    <header><strong class="location-tag">{{pallet.location}}</strong><span class="status" :class="pending?'neutral':'ok'">{{pending?'待盘点':'已盘点'}}</span></header>
+    <header><strong class="location-tag">{{pallet.location}}</strong><div class="pallet-status"><button type="button" class="add-pallet-photo" :disabled="busy" title="添加托盘照片" aria-label="添加托盘照片" @click.stop="emit('photos')">＋</button><span class="status" :class="pending?'neutral':'ok'">{{pending?'待盘点':'已盘点'}}</span></div></header>
+    <div v-if="pallet.photos?.length" class="pallet-photo-strip" aria-label="托盘照片">
+      <a v-for="(photo,index) in pallet.photos.slice(0,4)" :key="photo.id" :href="photo.url" target="_blank" rel="noopener" :aria-label="`新窗口查看托盘照片 ${index+1}`"><img :src="photo.url" :alt="`托盘照片 ${index+1}`" loading="lazy"></a>
+      <span v-if="pallet.photos.length>4" class="photo-overflow">+{{pallet.photos.length-4}}</span>
+    </div>
     <p v-if="pallet.items.length>1" class="pallet-code">{{pallet.items.length}} 项物料</p>
     <div class="material-list">
       <section v-for="(item,index) in visibleItems" :key="index" class="stored-item">
@@ -35,6 +39,16 @@ const visibleItems=computed(()=>props.collapseItems&&!expanded.value?props.palle
 .pallet-card{display:flex;flex-direction:column;min-height:176px;padding:16px;border:1px solid #dce5eb;border-radius:12px;box-shadow:0 2px 6px #17364b06}
 .clickable:hover{border-color:#afc7d5;box-shadow:0 4px 12px #17364b0a}
 .pallet-card header{align-items:flex-start;gap:12px;margin-bottom:10px}
+.pallet-card header,.pallet-photo-strip{position:relative;z-index:1}
+.pallet-status{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.add-pallet-photo{display:grid;place-items:center;width:28px;height:28px;border:1px solid #b9cbd6;border-radius:7px;background:#f3f8fa;color:#174a68;font-size:19px;line-height:1;cursor:pointer}
+.add-pallet-photo:hover:not(:disabled){background:#e2eff5;border-color:#8eafc2}
+.add-pallet-photo:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.add-pallet-photo:disabled{opacity:.5;cursor:not-allowed}
+.pallet-photo-strip{display:flex;align-items:center;gap:6px;margin:-2px 0 10px}
+.pallet-photo-strip a,.pallet-photo-strip img{display:block;width:44px;height:44px}
+.pallet-photo-strip img{object-fit:cover;border:1px solid var(--line);border-radius:6px}
+.photo-overflow{font-size:11px;color:var(--muted)}
 .location-tag{font-size:13px;font-weight:750;line-height:24px;letter-spacing:.01em}
 .pallet-card header .status{min-height:24px;padding:3px 8px;line-height:18px;border-radius:6px;font-size:10px;white-space:nowrap}
 .status.neutral{background:#f0f3f5;color:#60717d}

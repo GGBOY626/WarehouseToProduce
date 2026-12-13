@@ -6,7 +6,7 @@ from .errors import AiError
 from .schemas import ToolFilters, ToolResult
 
 DESCRIPTIONS = {
-    'search_products': '查找当前已录入托盘台账中的物料身份，精确区分同名不同编码。',
+    'search_products': '按物料名称或编码查询台账，并直接返回匹配物料的批次、托盘和真实库位。',
     'get_warehouse_material_summary': '完整范围物料、批次、各单位确认数量和去重托盘数量；库存只能查询台账。',
     'get_batch_locations': '查询物料批号对应的真实货位，batch 是物料批号，不是原料批号。',
     'get_pending_inventory': '查询数量为空的待盘点物料及托盘。',

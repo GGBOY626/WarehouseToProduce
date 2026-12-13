@@ -22,6 +22,8 @@ function draftItem(item:StockItem):DraftItem{return {...blankItem(),...item,prod
 function hasDraftContent(item:DraftItem){return Boolean(item.productId||item.productName.trim()||item.materialCode||item.productionNumber||item.rawMaterialBatch||item.batch||item.photoId||item.quantity!==null&&item.quantity!==''||item.cartons!==null&&item.cartons!=='')}
 const items=ref<DraftItem[]>(props.pallet&&!props.append?props.pallet.items.map(draftItem):[blankItem()]);
 const busy=ref(false),message=ref('');
+const palletPhotos=ref([...(props.pallet?.photos||[])]);
+const pendingPhotoIds=new Set<number>();
 const area=computed(()=>props.areas.find(a=>a.id===areaId.value));
 const rackAreas=computed(()=>props.areas.filter(a=>a.kind==='RACK'));
 const selectedRack=computed(()=>area.value?.kind==='RACK'?area.value:props.areas.find(a=>a.kind==='RACK'&&a.name===area.value?.rackRow));
@@ -57,20 +59,34 @@ function changedProduct(item:DraftItem,selected?:Product){
   item.materialCodeOptions=defaults.materialCodeOptions;item.productionNumberOptions=defaults.productionNumberOptions;item.rawMaterialBatchOptions=defaults.rawMaterialBatchOptions;item.batchOptions=defaults.batchOptions;
   item.materialCode=defaults.materialCode;item.productionNumber=defaults.productionNumber;item.rawMaterialBatch=defaults.rawMaterialBatch;item.batch=defaults.batch;
 }
-function cancel(){if(busy.value)return;emit('cancel')}
+async function cancel(){if(busy.value)return;busy.value=true;await Promise.allSettled([...pendingPhotoIds].map(id=>warehouseApi.discardPhoto(id)));pendingPhotoIds.clear();busy.value=false;emit('cancel')}
+async function uploadPhotos(event:Event){
+  const input=event.target as HTMLInputElement,selected=Array.from(input.files||[]);input.value='';
+  const accepted=selected.slice(0,Math.max(0,10-palletPhotos.value.length));
+  if(accepted.length<selected.length)message.value='每个托盘最多保留 10 张照片。';
+  if(!accepted.length)return;
+  busy.value=true;
+  for(const file of accepted){try{const uploaded=await warehouseApi.uploadPhoto(file);palletPhotos.value.push(uploaded);pendingPhotoIds.add(uploaded.id)}catch(error){message.value=errorMessage(error);break}}
+  busy.value=false;
+}
+async function removePhoto(index:number){
+  const [photo]=palletPhotos.value.splice(index,1);if(!photo||!pendingPhotoIds.delete(photo.id))return;
+  try{await warehouseApi.discardPhoto(photo.id)}catch(error){message.value=errorMessage(error)}
+}
 async function save(continueEntry=false){
   if(busy.value)return;message.value='';
   if(items.value.some(i=>i.finished===null)){message.value='请为每项物料选择是成品还是非成品。';return}
   if(!areaId.value||items.value.some(i=>!i.productName.trim())){message.value='请选择库区，并填写产品名称。';return}
   if(occupied.value){message.value='该位置已有托盘，请换一个位置。';return}
   const allItems=props.append&&props.pallet?[...props.pallet.items.map(draftItem),...items.value]:items.value;
-  const data:PalletInput={code:code.value.trim(),areaId:areaId.value,lane:lane.value,position:position.value,notes:notes.value,version:activePallet.value?.version,items:allItems.map(i=>({productId:i.productId,productName:i.productName.trim(),materialCode:i.materialCode.trim(),productionNumber:i.productionNumber.trim(),unit:i.unit.trim(),rawMaterialBatch:i.rawMaterialBatch.trim(),photoId:i.photoId,batch:i.batch.trim(),quantity:i.quantity===''?null:i.quantity,cartons:i.cartons===''?null:i.cartons,unitsPerCarton:i.unitsPerCarton===''?null:i.unitsPerCarton,boxesPerCarton:i.boxesPerCarton===''?null:i.boxesPerCarton,unitsPerBox:i.unitsPerBox===''?null:i.unitsPerBox,finished:i.finished!}))};
+  const data:PalletInput={code:code.value.trim(),areaId:areaId.value,lane:lane.value,position:position.value,notes:notes.value,photoIds:palletPhotos.value.map(photo=>photo.id),version:activePallet.value?.version,items:allItems.map(i=>({productId:i.productId,productName:i.productName.trim(),materialCode:i.materialCode.trim(),productionNumber:i.productionNumber.trim(),unit:i.unit.trim(),rawMaterialBatch:i.rawMaterialBatch.trim(),photoId:i.photoId,batch:i.batch.trim(),quantity:i.quantity===''?null:i.quantity,cartons:i.cartons===''?null:i.cartons,unitsPerCarton:i.unitsPerCarton===''?null:i.unitsPerCarton,boxesPerCarton:i.boxesPerCarton===''?null:i.boxesPerCarton,unitsPerBox:i.unitsPerBox===''?null:i.unitsPerBox,finished:i.finished!}))};
   busy.value=true;
   try{
     const saved=activePallet.value?await warehouseApi.update(activePallet.value.id,data):await warehouseApi.create(data);
+    pendingPhotoIds.clear();
     emit('saved',saved,continueEntry&&!activePallet.value);
     if(continueEntry&&!activePallet.value){
-      activePallet.value=undefined;code.value=`TP-${createUuid().slice(0,8).toUpperCase()}`;notes.value='';items.value=[blankItem()];message.value='托盘已保存，请录入下一托盘。';
+      activePallet.value=undefined;code.value=`TP-${createUuid().slice(0,8).toUpperCase()}`;notes.value='';items.value=[blankItem()];palletPhotos.value=[];message.value='托盘已保存，请录入下一托盘。';
       position.value=nextPosition([...props.pallets,saved],areaId.value!,lane.value,area.value?.kind==='RACK'?rackStart(area.value.name):1,area.value?.kind==='RACK'?rackEnd:9999);customPosition.value=false;
     }
   }catch(e){message.value=errorMessage(e)}finally{busy.value=false}
@@ -116,6 +132,12 @@ async function save(continueEntry=false){
           <div class="field"><label :for="`stock-quantity-${item.key}`">数量（可选）</label><input :id="`stock-quantity-${item.key}`" v-model.number="item.quantity" class="input" type="number" min="1" max="9007199254740991" step="1" placeholder="留空表示未知"></div>
         </template>
       </section>
+      <section class="pallet-photo-section" aria-labelledby="pallet-photo-title">
+        <div class="section-head"><h3 id="pallet-photo-title">托盘照片</h3><span>{{palletPhotos.length}} / 10</span></div>
+        <p class="hint">可选；保存托盘时一并关联照片，也可以稍后编辑托盘再添加。</p>
+        <div v-if="palletPhotos.length" class="pallet-photo-grid"><figure v-for="(photo,index) in palletPhotos" :key="photo.id"><a :href="photo.url" target="_blank" rel="noopener" :aria-label="`新窗口查看托盘照片 ${index+1}`"><img :src="photo.url" :alt="`托盘照片 ${index+1}`" loading="lazy"></a><button type="button" class="photo-remove" :disabled="busy" :aria-label="`移除托盘照片 ${index+1}`" @click="removePhoto(index)">×</button></figure></div>
+        <div class="photo-actions"><label class="btn btn-secondary" for="pallet-photo-upload">＋ 添加照片</label><input id="pallet-photo-upload" class="pallet-photo-input" type="file" accept="image/jpeg,image/png" multiple :disabled="busy||palletPhotos.length>=10" @change="uploadPhotos"></div>
+      </section>
       <div class="field"><label for="pallet-notes">备注</label><textarea id="pallet-notes" v-model="notes" class="textarea" maxlength="2000" placeholder="如：靠门一侧、待核对标签、零散尾箱"/></div>
     </fieldset>
     <footer><button class="btn btn-secondary" type="button" :disabled="busy" @click="cancel">取消</button><button v-if="!pallet&&!props.duplicate" class="btn btn-secondary" type="button" :disabled="busy||occupied" @click="save(true)">{{busy?'正在处理…':'保存并录入下一托盘'}}</button><button class="btn btn-primary" :disabled="busy||occupied">{{busy?'正在处理…':pallet?(props.append?'保存追加':'保存修改'):props.duplicate?'保存副本':'保存托盘'}}</button></footer>
@@ -126,5 +148,6 @@ async function save(continueEntry=false){
 </style>
 <style scoped>
 .item-photo{display:grid;gap:8px;font-size:13px}.item-photo input{max-width:100%;min-width:0}.item-photo img{display:block;width:120px;height:100px;object-fit:cover;border:1px solid var(--line);border-radius:8px}.item-photo .btn{justify-self:start}.nearby-aisles{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pallet-photo-section{display:grid;gap:8px}.pallet-photo-section>.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.pallet-photo-section>.section-head span{font-size:12px;color:var(--muted)}.pallet-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}.pallet-photo-grid figure{position:relative;aspect-ratio:1;margin:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#eef2f3}.pallet-photo-grid a,.pallet-photo-grid img{display:block;width:100%;height:100%}.pallet-photo-grid img{object-fit:cover}.pallet-photo-grid .photo-remove{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:19px;line-height:1;cursor:pointer}.pallet-photo-grid .photo-remove:disabled{opacity:.5}.photo-actions{display:flex;align-items:center;gap:8px}.photo-actions:focus-within label{outline:2px solid var(--blue);outline-offset:2px}.pallet-photo-input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
 .append-warning{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--red);border-radius:6px;color:var(--red);background:var(--soft-red);font-size:13px}.append-warning .btn{flex-shrink:0}.finish-choice{display:grid;gap:7px}.finish-choice>div{display:flex;flex-wrap:wrap;gap:10px}.finish-choice label{display:flex;align-items:center;gap:7px;min-height:44px;padding:7px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}.finish-choice input{width:17px;height:17px;accent-color:var(--blue)}@media(max-width:440px){.append-warning{align-items:flex-start;flex-direction:column}}
 </style>
