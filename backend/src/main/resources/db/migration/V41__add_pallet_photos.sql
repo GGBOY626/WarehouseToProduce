@@ -1,7 +1,7 @@
 CREATE TABLE warehouse_pallet_photo (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    pallet_id BIGINT NOT NULL,
-    photo_id BIGINT NOT NULL,
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    pallet_id BIGINT UNSIGNED NOT NULL,
+    photo_id BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_warehouse_pallet_photo_pair (pallet_id, photo_id),
     KEY idx_warehouse_pallet_photo_photo (photo_id),
