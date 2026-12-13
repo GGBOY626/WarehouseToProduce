@@ -12,6 +12,7 @@ import WarehouseLocationBoard from '../components/WarehouseLocationBoard.vue';
 import WarehousePalletCard from '../components/WarehousePalletCard.vue';
 import WarehouseMaterialSummary from '../components/WarehouseMaterialSummary.vue';
 import { summarizeWarehouse } from '../utils/warehouseSummary';
+import { preparePhoto } from '../utils/photo';
 import AiAssistant from '../components/AiAssistant.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { watch } from 'vue';
@@ -67,6 +68,25 @@ async function saved(pallet:WarehousePallet,continueEntry=false){
   const index=data.value.pallets.findIndex(p=>p.id===pallet.id);if(index<0)data.value.pallets.push(pallet);else data.value.pallets[index]=pallet;
   notice.value=`已保存 · ${pallet.location}`;if(!continueEntry)formDialog.value?.close();
 }
+async function addPalletPhotos(pallet:WarehousePallet,files:File[]){
+  if(busy.value||!files.length)return;
+  const remaining=Math.max(0,10-(pallet.photos?.length||0));
+  if(remaining===0){message.value='每个托盘最多添加 10 张照片。';return}
+  busy.value=true;message.value='';
+  const accepted=files.slice(0,remaining);
+  try{
+    for(const file of accepted){
+      const prepared=await preparePhoto(file);
+      const updated=await warehouseApi.addPalletPhoto(pallet.id,prepared);
+      const index=data.value.pallets.findIndex(row=>row.id===updated.id);
+      if(index>=0)data.value.pallets[index]=updated;
+      if(detailPallet.value?.id===updated.id)detailPallet.value=updated;
+      pallet=updated;
+    }
+    notice.value=`已添加 ${accepted.length} 张托盘照片 · ${pallet.location}`;
+    if(files.length>accepted.length)message.value='托盘最多保留 10 张照片，超出部分未上传。';
+  }catch(e){message.value=errorMessage(e)}finally{busy.value=false}
+}
 const removeDialog=ref<HTMLDialogElement>(),removing=ref<WarehousePallet>(),removeError=ref('');
 async function requestRemove(p:WarehousePallet){if(busy.value)return;removing.value=data.value.pallets.find(row=>row.id===p.id)??p;removeError.value='';await nextTick();removeDialog.value?.showModal()}
 async function remove(){
@@ -111,11 +131,11 @@ onMounted(async()=>{await load();await openLinkedPallet()});
       <div v-else class="pallet-columns">
         <section v-for="laneName in ['UPPER','MIDDLE','LOWER','AISLE']" :key="laneName" class="pallet-column" :aria-label="laneLabels[laneName]">
           <h3>{{laneLabels[laneName]}} <span>{{palletsByLane[laneName]?.length||0}} 托</span></h3>
-          <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @photos="openForm(p)" @remove="requestRemove(p)"/></div>
+          <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @photos="addPalletPhotos(p,$event)" @remove="requestRemove(p)"/></div>
         </section>
       </div>
     </section>
-    <dialog ref="detailDialog" @close="clearPalletLink" class="warehouse-dialog" aria-labelledby="pallet-detail-title"><header class="dialog-heading"><h2 id="pallet-detail-title">托盘详情</h2><button class="btn btn-secondary" @click="detailDialog?.close()">关闭</button></header><WarehousePalletCard v-if="detailPallet" :pallet="detailPallet" :busy="busy||loading" :interactive="false" @append="detailDialog?.close();openForm(detailPallet,true)" @duplicate="detailDialog?.close();openForm(detailPallet,false,true)" @edit="detailDialog?.close();openForm(detailPallet)" @photos="detailDialog?.close();openForm(detailPallet)" @remove="detailDialog?.close();requestRemove(detailPallet)"/></dialog>
+    <dialog ref="detailDialog" @close="clearPalletLink" class="warehouse-dialog" aria-labelledby="pallet-detail-title"><header class="dialog-heading"><h2 id="pallet-detail-title">托盘详情</h2><button class="btn btn-secondary" @click="detailDialog?.close()">关闭</button></header><WarehousePalletCard v-if="detailPallet" :pallet="detailPallet" :busy="busy||loading" :interactive="false" @append="detailDialog?.close();openForm(detailPallet,true)" @duplicate="detailDialog?.close();openForm(detailPallet,false,true)" @edit="detailDialog?.close();openForm(detailPallet)" @photos="addPalletPhotos(detailPallet,$event)" @remove="detailDialog?.close();requestRemove(detailPallet)"/></dialog>
     <dialog ref="removeDialog" class="warehouse-dialog remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-description" @cancel="busy&&$event.preventDefault()">
       <h2 id="remove-title">移除这个托盘？</h2>
       <div v-if="removing" class="remove-summary"><p>{{removing.location}}</p><ul><li v-for="(item,index) in removing.items" :key="index">{{item.productName}} · {{item.quantity==null?'数量未知':`${item.quantity.toLocaleString()} ${item.unit||''}`}}</li></ul></div>

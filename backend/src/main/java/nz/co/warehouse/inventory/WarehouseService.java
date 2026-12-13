@@ -11,6 +11,7 @@ import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import java.time.Instant;
 import java.util.*;
 
@@ -85,6 +86,17 @@ public class WarehouseService {
         // A stock-only edit must also advance the parent version.
         p.setUpdatedAtForInventory(Instant.now());
         pallets.saveAndFlush(p);var after=response(p);audit(p,"UPDATE",before.location().equals(after.location())?"更新托盘 · "+after.location():"移位 · "+before.location()+" → "+after.location(),before,after);return after;
+    }
+    @Transactional
+    public PalletResponse addPhoto(long id,MultipartFile file){
+        var p=pallets.lockById(id).orElseThrow(()->BusinessException.notFound("PALLET_NOT_FOUND","找不到托盘，请刷新后重试。"));
+        if(p.getPhotos().size()>=10)throw BusinessException.badRequest("PALLET_PHOTO_LIMIT","每个托盘最多添加 10 张照片。");
+        var before=response(p);
+        var uploaded=photos.upload(file);
+        var link=new WarehousePalletPhoto();link.setPallet(p);link.setPhoto(photos.retain(uploaded.id()));p.getPhotos().add(link);
+        p.setUpdatedAtForInventory(Instant.now());
+        pallets.saveAndFlush(p);
+        var after=response(p);audit(p,"PHOTO_ADD","添加托盘照片 · "+after.location(),before,after);return after;
     }
     @Transactional
     public void delete(long id,long version){

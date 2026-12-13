@@ -18,5 +18,6 @@ public class WarehouseController {
     @DeleteMapping("/aisles/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteAisle(@PathVariable long id,@RequestParam long version){service.deleteAisle(id,version);}
     @PostMapping("/pallets") public WarehouseService.PalletResponse create(@Valid @RequestBody WarehouseService.SaveRequest r){return service.create(r);}
     @PutMapping("/pallets/{id}") public WarehouseService.PalletResponse update(@PathVariable long id,@Valid @RequestBody WarehouseService.SaveRequest r){return service.update(id,r);}
+    @PostMapping("/pallets/{id}/photos") public WarehouseService.PalletResponse addPhoto(@PathVariable long id,@RequestParam("file") org.springframework.web.multipart.MultipartFile file){return service.addPhoto(id,file);}
     @DeleteMapping("/pallets/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable long id,@RequestParam long version){service.delete(id,version);}
 }

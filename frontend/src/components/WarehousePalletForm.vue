@@ -4,6 +4,7 @@ import { warehouseApi } from '../api/warehouse';
 import { productsApi } from '../api';
 import { errorMessage } from '../api/http';
 import { createUuid } from '../utils/uuid';
+import { preparePhoto } from '../utils/photo';
 import { areaLanes, laneLabels, nextPosition, rackEnd, rackStart } from '../utils/warehouse';
 import SearchPicker from './SearchPicker.vue';
 import type { Product } from '../types';
@@ -66,7 +67,7 @@ async function uploadPhotos(event:Event){
   if(accepted.length<selected.length)message.value='每个托盘最多保留 10 张照片。';
   if(!accepted.length)return;
   busy.value=true;
-  for(const file of accepted){try{const uploaded=await warehouseApi.uploadPhoto(file);palletPhotos.value.push(uploaded);pendingPhotoIds.add(uploaded.id)}catch(error){message.value=errorMessage(error);break}}
+  for(const file of accepted){try{const prepared=await preparePhoto(file);const uploaded=await warehouseApi.uploadPhoto(prepared);palletPhotos.value.push(uploaded);pendingPhotoIds.add(uploaded.id)}catch(error){message.value=errorMessage(error);break}}
   busy.value=false;
 }
 async function removePhoto(index:number){

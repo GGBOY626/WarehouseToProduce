@@ -2,6 +2,7 @@ import { http } from './http';
 import type { WarehouseOverview, WarehousePallet, PalletInput, WarehouseHistory } from '../types/warehouse';
 export const warehouseApi={
   uploadPhoto:async(file:File)=>{const data=new FormData();data.append('file',file);return (await http.post<{id:number;url:string}>('/warehouse/photos',data,{timeout:30000})).data},
+  addPalletPhoto:async(id:number,file:File)=>{const data=new FormData();data.append('file',file);return (await http.post<WarehousePallet>(`/warehouse/pallets/${id}/photos`,data,{timeout:30000})).data},
   discardPhoto:async(id:number)=>http.delete(`/warehouse/photos/${id}`),
   overview:async()=>(await http.get<WarehouseOverview>('/warehouse')).data,
   create:async(data:PalletInput)=>(await http.post<WarehousePallet>('/warehouse/pallets',data)).data,

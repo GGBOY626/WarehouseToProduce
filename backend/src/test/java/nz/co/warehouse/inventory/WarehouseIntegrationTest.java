@@ -102,6 +102,16 @@ class WarehouseIntegrationTest {
         mvc.perform(get(first.url())).andExpect(status().isOk());
         mvc.perform(get(second.url())).andExpect(status().isOk());
     }
+    @Test void photoCanBeUploadedAndAttachedDirectlyToAnExistingPallet() throws Exception {
+        var created=service.create(manual("direct-photo-pallet",null,null,null,5));
+        var result=mvc.perform(multipart("/api/warehouse/pallets/"+created.id()+"/photos")
+                .file(new org.springframework.mock.web.MockMultipartFile("file","direct.png","image/png",image())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.photos").isArray()).andExpect(jsonPath("$.photos.length()").value(1)).andReturn();
+        var updated=json.readValue(result.getResponse().getContentAsString(),WarehouseService.PalletResponse.class);
+        assertThat(updated.photos()).hasSize(1);
+        assertThat(updated.version()).isGreaterThan(created.version());
+        mvc.perform(get(updated.photos().getFirst().url())).andExpect(status().isOk());
+    }
     @Test void photoUploadIsPublicRejectsNonImagesAndCleansUnsavedUploads() throws Exception {
         var file=new org.springframework.mock.web.MockMultipartFile("file","sample.png","image/png",image());
         mvc.perform(multipart("/api/warehouse/photos").file(new org.springframework.mock.web.MockMultipartFile("file","fake.jpg","image/jpeg","not an image".getBytes()))).andExpect(status().isBadRequest());

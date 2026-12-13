@@ -2,15 +2,18 @@
 import { computed, ref } from 'vue';
 import type { WarehousePallet } from '../types/warehouse';
 const props=withDefaults(defineProps<{pallet:WarehousePallet;busy:boolean;interactive?:boolean;collapseItems?:boolean}>(),{interactive:true,collapseItems:false});
-const emit=defineEmits<{detail:[];append:[];duplicate:[];edit:[];photos:[];remove:[]}>();
+const emit=defineEmits<{detail:[];append:[];duplicate:[];edit:[];photos:[files:File[]];remove:[]}>();
 const pending=computed(()=>props.pallet.items.some(item=>item.quantity==null));
 const expanded=ref(false);
+const photoInput=ref<HTMLInputElement>();
 const visibleItems=computed(()=>props.collapseItems&&!expanded.value?props.pallet.items.slice(0,2):props.pallet.items);
+function choosePhotos(){if(!props.busy&&((props.pallet.photos?.length||0)<10))photoInput.value?.click()}
+function photosSelected(event:Event){const input=event.target as HTMLInputElement;const files=Array.from(input.files||[]);input.value='';if(files.length)emit('photos',files)}
 </script>
 <template>
   <article class="pallet-card card" :class="{clickable:interactive!==false}">
     <button v-if="interactive!==false" class="card-detail" aria-label="查看托盘详情" @click="emit('detail')"/>
-    <header><strong class="location-tag">{{pallet.location}}</strong><div class="pallet-status"><button type="button" class="add-pallet-photo" :disabled="busy" title="添加托盘照片" aria-label="添加托盘照片" @click.stop="emit('photos')">＋</button><span class="status" :class="pending?'neutral':'ok'">{{pending?'待盘点':'已盘点'}}</span></div></header>
+    <header><strong class="location-tag">{{pallet.location}}</strong><div class="pallet-status"><input ref="photoInput" class="photo-picker" type="file" accept="image/jpeg,image/png" multiple :disabled="busy" @change="photosSelected"><button type="button" class="add-pallet-photo" :disabled="busy||(pallet.photos?.length||0)>=10" :title="(pallet.photos?.length||0)>=10?'每个托盘最多 10 张照片':'添加托盘照片'" aria-label="添加托盘照片" @click.stop="choosePhotos">＋</button><span class="status" :class="pending?'neutral':'ok'">{{pending?'待盘点':'已盘点'}}</span></div></header>
     <div v-if="pallet.photos?.length" class="pallet-photo-strip" aria-label="托盘照片">
       <a v-for="(photo,index) in pallet.photos.slice(0,4)" :key="photo.id" :href="photo.url" target="_blank" rel="noopener" :aria-label="`新窗口查看托盘照片 ${index+1}`"><img :src="photo.url" :alt="`托盘照片 ${index+1}`" loading="lazy"></a>
       <span v-if="pallet.photos.length>4" class="photo-overflow">+{{pallet.photos.length-4}}</span>
@@ -45,6 +48,7 @@ const visibleItems=computed(()=>props.collapseItems&&!expanded.value?props.palle
 .add-pallet-photo:hover:not(:disabled){background:#e2eff5;border-color:#8eafc2}
 .add-pallet-photo:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .add-pallet-photo:disabled{opacity:.5;cursor:not-allowed}
+.photo-picker{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap}
 .pallet-photo-strip{display:flex;align-items:center;gap:6px;margin:-2px 0 10px}
 .pallet-photo-strip a,.pallet-photo-strip img{display:block;width:44px;height:44px}
 .pallet-photo-strip img{object-fit:cover;border:1px solid var(--line);border-radius:6px}

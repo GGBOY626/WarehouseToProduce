@@ -25,7 +25,15 @@ public class WarehousePhotoService {
                 var reader=readers.next();
                 try{reader.setInput(input);String format=reader.getFormatName();
                     if(!format.equalsIgnoreCase("JPEG")&&!format.equalsIgnoreCase("PNG"))throw BusinessException.badRequest("PHOTO_FORMAT_INVALID","请选择 JPG 或 PNG 照片。");
-                    if((long)reader.getWidth(0)*reader.getHeight(0)>40_000_000L)throw BusinessException.badRequest("PHOTO_DIMENSIONS_INVALID","照片像素过大，请缩小后上传。");
+                    int width=reader.getWidth(0),height=reader.getHeight(0);
+                    if((long)width*height>40_000_000L)throw BusinessException.badRequest("PHOTO_DIMENSIONS_INVALID","照片像素过大，请缩小后上传。");
+                    String originalName=file.getOriginalFilename();
+                    boolean browserOptimized=originalName!=null&&originalName.endsWith(".optimized.jpg")
+                            &&"image/jpeg".equalsIgnoreCase(file.getContentType())&&file.getSize()<=280_000
+                            &&width<=1280&&height<=1280;
+                    if(browserOptimized){
+                        var photo=new WarehousePhoto();photo.setContent(bytes);photos.saveAndFlush(photo);return new Response(photo.getId(),url(photo.getId()));
+                    }
                 }finally{reader.dispose();}
             }
             var output=new ByteArrayOutputStream();
