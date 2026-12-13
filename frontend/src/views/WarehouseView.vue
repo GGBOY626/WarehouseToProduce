@@ -87,6 +87,17 @@ async function addPalletPhotos(pallet:WarehousePallet,files:File[]){
     if(files.length>accepted.length)message.value='托盘最多保留 10 张照片，超出部分未上传。';
   }catch(e){message.value=errorMessage(e)}finally{busy.value=false}
 }
+async function deletePalletPhoto(pallet:WarehousePallet,photoId:number){
+  if(busy.value||!window.confirm('从这个托盘移除这张照片？历史记录中的照片仍可查看。'))return;
+  busy.value=true;message.value='';
+  try{
+    const updated=await warehouseApi.removePalletPhoto(pallet.id,photoId);
+    const index=data.value.pallets.findIndex(row=>row.id===updated.id);
+    if(index>=0)data.value.pallets[index]=updated;
+    if(detailPallet.value?.id===updated.id)detailPallet.value=updated;
+    notice.value=`已从托盘移除照片 · ${updated.location}`;
+  }catch(e){message.value=errorMessage(e)}finally{busy.value=false}
+}
 const removeDialog=ref<HTMLDialogElement>(),removing=ref<WarehousePallet>(),removeError=ref('');
 async function requestRemove(p:WarehousePallet){if(busy.value)return;removing.value=data.value.pallets.find(row=>row.id===p.id)??p;removeError.value='';await nextTick();removeDialog.value?.showModal()}
 async function remove(){
@@ -131,11 +142,11 @@ onMounted(async()=>{await load();await openLinkedPallet()});
       <div v-else class="pallet-columns">
         <section v-for="laneName in ['UPPER','MIDDLE','LOWER','AISLE']" :key="laneName" class="pallet-column" :aria-label="laneLabels[laneName]">
           <h3>{{laneLabels[laneName]}} <span>{{palletsByLane[laneName]?.length||0}} 托</span></h3>
-          <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @photos="addPalletPhotos(p,$event)" @remove="requestRemove(p)"/></div>
+          <div class="pallet-column-list"><WarehousePalletCard v-for="p in palletsByLane[laneName]" :key="p.id" :pallet="p" :busy="busy||loading" collapse-items @detail="openDetail(p)" @append="openForm(p,true)" @duplicate="openForm(p,false,true)" @edit="openForm(p)" @photos="addPalletPhotos(p,$event)" @delete-photo="deletePalletPhoto(p,$event)" @remove="requestRemove(p)"/></div>
         </section>
       </div>
     </section>
-    <dialog ref="detailDialog" @close="clearPalletLink" class="warehouse-dialog" aria-labelledby="pallet-detail-title"><header class="dialog-heading"><h2 id="pallet-detail-title">托盘详情</h2><button class="btn btn-secondary" @click="detailDialog?.close()">关闭</button></header><WarehousePalletCard v-if="detailPallet" :pallet="detailPallet" :busy="busy||loading" :interactive="false" @append="detailDialog?.close();openForm(detailPallet,true)" @duplicate="detailDialog?.close();openForm(detailPallet,false,true)" @edit="detailDialog?.close();openForm(detailPallet)" @photos="addPalletPhotos(detailPallet,$event)" @remove="detailDialog?.close();requestRemove(detailPallet)"/></dialog>
+    <dialog ref="detailDialog" @close="clearPalletLink" class="warehouse-dialog" aria-labelledby="pallet-detail-title"><header class="dialog-heading"><h2 id="pallet-detail-title">托盘详情</h2><button class="btn btn-secondary" @click="detailDialog?.close()">关闭</button></header><WarehousePalletCard v-if="detailPallet" :pallet="detailPallet" :busy="busy||loading" :interactive="false" @append="detailDialog?.close();openForm(detailPallet,true)" @duplicate="detailDialog?.close();openForm(detailPallet,false,true)" @edit="detailDialog?.close();openForm(detailPallet)" @photos="addPalletPhotos(detailPallet,$event)" @delete-photo="deletePalletPhoto(detailPallet,$event)" @remove="detailDialog?.close();requestRemove(detailPallet)"/></dialog>
     <dialog ref="removeDialog" class="warehouse-dialog remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-description" @cancel="busy&&$event.preventDefault()">
       <h2 id="remove-title">移除这个托盘？</h2>
       <div v-if="removing" class="remove-summary"><p>{{removing.location}}</p><ul><li v-for="(item,index) in removing.items" :key="index">{{item.productName}} · {{item.quantity==null?'数量未知':`${item.quantity.toLocaleString()} ${item.unit||''}`}}</li></ul></div>

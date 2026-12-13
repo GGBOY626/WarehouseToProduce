@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import type { WarehousePallet } from '../types/warehouse';
 const props=withDefaults(defineProps<{pallet:WarehousePallet;busy:boolean;interactive?:boolean;collapseItems?:boolean}>(),{interactive:true,collapseItems:false});
-const emit=defineEmits<{detail:[];append:[];duplicate:[];edit:[];photos:[files:File[]];remove:[]}>();
+const emit=defineEmits<{detail:[];append:[];duplicate:[];edit:[];photos:[files:File[]];deletePhoto:[photoId:number];remove:[]}>();
 const pending=computed(()=>props.pallet.items.some(item=>item.quantity==null));
 const expanded=ref(false);
 const photoInput=ref<HTMLInputElement>();
@@ -15,8 +15,7 @@ function photosSelected(event:Event){const input=event.target as HTMLInputElemen
     <button v-if="interactive!==false" class="card-detail" aria-label="查看托盘详情" @click="emit('detail')"/>
     <header><strong class="location-tag">{{pallet.location}}</strong><div class="pallet-status"><input ref="photoInput" class="photo-picker" type="file" accept="image/jpeg,image/png" multiple :disabled="busy" @change="photosSelected"><button type="button" class="add-pallet-photo" :disabled="busy||(pallet.photos?.length||0)>=10" :title="(pallet.photos?.length||0)>=10?'每个托盘最多 10 张照片':'添加托盘照片'" aria-label="添加托盘照片" @click.stop="choosePhotos">＋</button><span class="status" :class="pending?'neutral':'ok'">{{pending?'待盘点':'已盘点'}}</span></div></header>
     <div v-if="pallet.photos?.length" class="pallet-photo-strip" aria-label="托盘照片">
-      <a v-for="(photo,index) in pallet.photos.slice(0,4)" :key="photo.id" :href="photo.url" target="_blank" rel="noopener" :aria-label="`新窗口查看托盘照片 ${index+1}`"><img :src="photo.url" :alt="`托盘照片 ${index+1}`" loading="lazy"></a>
-      <span v-if="pallet.photos.length>4" class="photo-overflow">+{{pallet.photos.length-4}}</span>
+      <div v-for="(photo,index) in pallet.photos" :key="photo.id" class="pallet-photo-thumb"><a :href="photo.url" target="_blank" rel="noopener" :aria-label="`新窗口查看托盘照片 ${index+1}`"><img :src="photo.url" :alt="`托盘照片 ${index+1}`" loading="lazy"></a><button type="button" class="delete-pallet-photo" :disabled="busy" :aria-label="`删除托盘照片 ${index+1}`" title="删除照片" @click.stop="emit('deletePhoto',photo.id)">×</button></div>
     </div>
     <p v-if="pallet.items.length>1" class="pallet-code">{{pallet.items.length}} 项物料</p>
     <div class="material-list">
@@ -49,10 +48,13 @@ function photosSelected(event:Event){const input=event.target as HTMLInputElemen
 .add-pallet-photo:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .add-pallet-photo:disabled{opacity:.5;cursor:not-allowed}
 .photo-picker{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap}
-.pallet-photo-strip{display:flex;align-items:center;gap:6px;margin:-2px 0 10px}
-.pallet-photo-strip a,.pallet-photo-strip img{display:block;width:44px;height:44px}
+.pallet-photo-strip{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:-2px 0 10px}
+.pallet-photo-thumb{position:relative;width:52px;height:52px}
+.pallet-photo-strip a,.pallet-photo-strip img{display:block;width:52px;height:52px}
 .pallet-photo-strip img{object-fit:cover;border:1px solid var(--line);border-radius:6px}
-.photo-overflow{font-size:11px;color:var(--muted)}
+.delete-pallet-photo{position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:22px;height:22px;padding:0;border:1px solid white;border-radius:50%;background:#963f3d;color:white;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 1px 4px #0003}
+.delete-pallet-photo:hover:not(:disabled){background:#7c302e}
+.delete-pallet-photo:disabled{opacity:.55;cursor:not-allowed}
 .location-tag{font-size:13px;font-weight:750;line-height:24px;letter-spacing:.01em}
 .pallet-card header .status{min-height:24px;padding:3px 8px;line-height:18px;border-radius:6px;font-size:10px;white-space:nowrap}
 .status.neutral{background:#f0f3f5;color:#60717d}

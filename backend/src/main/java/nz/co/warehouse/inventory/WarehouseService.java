@@ -99,6 +99,14 @@ public class WarehouseService {
         var after=response(p);audit(p,"PHOTO_ADD","添加托盘照片 · "+after.location(),before,after);return after;
     }
     @Transactional
+    public PalletResponse removePhoto(long id,long photoId){
+        var p=pallets.lockById(id).orElseThrow(()->BusinessException.notFound("PALLET_NOT_FOUND","找不到托盘，请刷新后重试。"));
+        var before=response(p);
+        if(!p.getPhotos().removeIf(link->link.getPhoto().getId().equals(photoId)))throw BusinessException.notFound("PALLET_PHOTO_NOT_FOUND","这张照片已不在该托盘中，请刷新后重试。");
+        p.setUpdatedAtForInventory(Instant.now());pallets.saveAndFlush(p);
+        var after=response(p);audit(p,"PHOTO_REMOVE","移除托盘照片 · "+after.location(),before,after);return after;
+    }
+    @Transactional
     public void delete(long id,long version){
         var p=pallet(id);checkVersion(p.getVersion(),version);var before=response(p);
         audit(p,"DELETE","移除托盘 · "+before.location(),before,null);pallets.delete(p);pallets.flush();

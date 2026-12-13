@@ -111,6 +111,13 @@ class WarehouseIntegrationTest {
         assertThat(updated.photos()).hasSize(1);
         assertThat(updated.version()).isGreaterThan(created.version());
         mvc.perform(get(updated.photos().getFirst().url())).andExpect(status().isOk());
+        String photoUrl=updated.photos().getFirst().url();
+        var removedResult=mvc.perform(delete("/api/warehouse/pallets/"+created.id()+"/photos/"+updated.photos().getFirst().id()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.photos").isEmpty()).andReturn();
+        var removed=json.readValue(removedResult.getResponse().getContentAsString(),WarehouseService.PalletResponse.class);
+        assertThat(removed.photos()).isEmpty();
+        assertThat(service.history(created.id(),0).content()).anySatisfy(event->assertThat(event.getBeforeState()).contains(photoUrl));
+        mvc.perform(get(photoUrl)).andExpect(status().isOk());
     }
     @Test void photoUploadIsPublicRejectsNonImagesAndCleansUnsavedUploads() throws Exception {
         var file=new org.springframework.mock.web.MockMultipartFile("file","sample.png","image/png",image());
