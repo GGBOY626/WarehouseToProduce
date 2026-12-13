@@ -4,7 +4,7 @@ import { areaLanes, laneLabels, rackOrder } from '../utils/warehouse';
 import type { WarehouseFilters } from '../utils/warehouse';
 import type { WarehouseOverview } from '../types/warehouse';
 const props=defineProps<{data:WarehouseOverview;filters:WarehouseFilters;loading:boolean}>();
-const emit=defineEmits<{select:[id:number,lane?:string];clear:[]}>();
+const emit=defineEmits<{select:[id:number,lane?:string];selectLane:[lane:string];clear:[]}>();
 const racks=computed(()=>props.data.areas.filter(a=>a.kind==='RACK'&&rackOrder.includes(a.name)).sort((a,b)=>rackOrder.indexOf(a.name)-rackOrder.indexOf(b.name)));
 const cells=computed(()=>{
   const map=new Map<string,{count:number;names:Set<string>}>();
@@ -16,7 +16,9 @@ const cells=computed(()=>{
 });
 function aisle(row:string){return props.data.areas.find(a=>a.kind==='AISLE'&&a.rackRow===row)}
 function aisleCount(row:string){return props.data.pallets.filter(p=>props.data.areas.some(a=>a.id===p.areaId&&a.kind==='AISLE'&&a.rackRow===row)).length}
+function rackTotal(row:string){const ids=new Set(props.data.areas.filter(a=>a.kind==='RACK'?a.name===row:a.kind==='AISLE'&&a.rackRow===row).map(a=>a.id));return props.data.pallets.filter(p=>ids.has(p.areaId)).length}
 function count(id:number,lane=''){return cells.value.get(lane?`${id}/${lane}`:String(id))?.count||0}
+function heatClass(value:number){return value>=5?'heat-high':value>=3?'heat-medium':value>0?'heat-low':''}
 function description(id:number,lane=''){
   const area=props.data.areas.find(a=>a.id===id);
   const cell=cells.value.get(lane?`${id}/${lane}`:String(id));
@@ -29,18 +31,18 @@ function description(id:number,lane=''){
   <section class="location-board card" aria-labelledby="warehouse-map-title" :aria-busy="loading">
     <header class="board-heading">
       <div><h2 id="warehouse-map-title">货位看板</h2><p>点击排号或层位筛选 · 数字代表托盘数，不是物料件数</p></div>
-      <button v-if="filters.areaId||filters.row" class="btn btn-secondary" @click="emit('clear')">取消位置筛选</button>
+      <button v-if="filters.areaId||filters.row||filters.lane||filters.kind" class="btn btn-secondary" @click="emit('clear')">取消位置筛选</button>
       <a class="board-link" href="#stock-list-title">{{filters.areaId||filters.row?'查看筛选结果 ↓':'查看托盘列表 ↓'}}</a>
     </header>
       <div class="map-legend"><span><i class="empty-key"/>未录入</span><span><i class="occupied-key"/>有托盘</span><span><i class="selected-key"/>已选位置</span><span class="mobile-scroll-hint">左右滑动查看货架</span></div>
     <p v-if="loading&&!data.areas.length" class="empty" role="status">正在读取货位…</p>
     <div v-else class="rack-scroll" tabindex="0" role="region" aria-label="货架总览，可横向滚动">
       <div class="rack-map" :style="{ '--rack-count': racks.length }">
-        <div class="level-key" aria-hidden="true"><span>货架</span><span>上</span><span>中</span><span>下</span><span>过道</span></div>
+        <div class="level-key"><span>货架</span><button type="button" :aria-pressed="filters.kind==='RACK'&&!filters.areaId&&filters.lane==='UPPER'" @click="emit('selectLane','UPPER')">上</button><button type="button" :aria-pressed="filters.kind==='RACK'&&!filters.areaId&&filters.lane==='MIDDLE'" @click="emit('selectLane','MIDDLE')">中</button><button type="button" :aria-pressed="filters.kind==='RACK'&&!filters.areaId&&filters.lane==='LOWER'" @click="emit('selectLane','LOWER')">下</button><button type="button" :aria-pressed="filters.kind==='AISLE'&&!filters.areaId" @click="emit('selectLane','AISLE')">过道</button></div>
         <div v-for="rack in racks" :key="rack.id" class="rack-column" :class="{selected:filters.row===rack.name}">
-          <button class="rack-letter" :title="description(rack.id)" :aria-label="description(rack.id)" :aria-pressed="filters.areaId===rack.id&&!filters.lane" @click="emit('select',rack.id)">{{rack.name}}</button>
-          <button v-for="lane in areaLanes(rack)" :key="lane" class="rack-cell" :class="{occupied:count(rack.id,lane)>0}" :aria-pressed="filters.areaId===rack.id&&filters.lane===lane" :title="description(rack.id,lane)" :aria-label="description(rack.id,lane)" @click="emit('select',rack.id,lane)">{{count(rack.id,lane)}}</button>
-          <button class="rack-cell" :class="{occupied:aisleCount(rack.name)>0}" :disabled="!aisle(rack.name)" :aria-label="rack.name+' 排过道'" :aria-pressed="!!aisle(rack.name)&&filters.areaId===aisle(rack.name)?.id" @click="emit('select',aisle(rack.name)!.id)">{{aisleCount(rack.name)}}</button>
+          <button class="rack-letter" :title="description(rack.id)" :aria-label="description(rack.id)" :aria-pressed="filters.areaId===rack.id&&!filters.lane" @click="emit('select',rack.id)"><strong>{{rack.name}}</strong><small>{{rackTotal(rack.name)}} 托</small></button>
+          <button v-for="lane in areaLanes(rack)" :key="lane" class="rack-cell" :class="[{occupied:count(rack.id,lane)>0},heatClass(count(rack.id,lane))]" :aria-pressed="filters.areaId===rack.id&&filters.lane===lane" :title="description(rack.id,lane)" :aria-label="description(rack.id,lane)" @click="emit('select',rack.id,lane)">{{count(rack.id,lane)}}</button>
+          <button class="rack-cell" :class="[{occupied:aisleCount(rack.name)>0},heatClass(aisleCount(rack.name))]" :disabled="!aisle(rack.name)" :aria-label="rack.name+' 排过道'" :aria-pressed="!!aisle(rack.name)&&filters.areaId===aisle(rack.name)?.id" @click="emit('select',aisle(rack.name)!.id)">{{aisleCount(rack.name)}}</button>
         </div>
       </div>
     </div>
@@ -66,8 +68,15 @@ function description(id:number,lane=''){
 .rack-column{padding:0 4px 6px;border:1px solid #dce5eb;border-radius:7px;background:#fafcfd}
 .rack-column.selected{border-color:#7ba5bc}
 .rack-letter{font-size:14px;letter-spacing:.02em}
+.rack-letter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
+.rack-letter small{font-size:9px;font-weight:500;letter-spacing:0;color:#718694}
+.rack-letter:hover:not([aria-pressed=true]),.level-key button:hover:not([aria-pressed=true]){background:#edf3f6}
+.level-key button{border:0;border-radius:4px;background:transparent;color:#667e8d;font:inherit;cursor:pointer}
+.level-key button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.level-key button[aria-pressed=true]{background:var(--blue);color:#fff}
 .rack-cell{border:1px solid #edf1f4;background:#f4f7f9;color:#a3b1bb;font-size:15px;font-weight:400;border-radius:5px}
 .rack-cell.occupied{background:#e4f0f7;border-color:#bcd4e3;color:#245a78;font-weight:700;font-size:17px}
+.rack-cell.heat-low{background:#e6f1f7}.rack-cell.heat-medium{background:#d8eaf3}.rack-cell.heat-high{background:#c8e0ed}
 .rack-cell:hover:not(:disabled){border-color:#7ba5bc;box-shadow:inset 0 0 0 1px #7ba5bc}
 .rack-cell[aria-pressed=true],.rack-letter[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white;box-shadow:inset 0 0 0 1px #ffffffbf}
 .rack-cell:disabled{opacity:.5;cursor:default}

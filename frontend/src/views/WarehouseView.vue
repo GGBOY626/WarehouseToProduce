@@ -30,9 +30,18 @@ const materials=computed(()=>summarizeWarehouse(rackData.value.pallets,rackData.
 const detailDialog=ref<HTMLDialogElement>(),detailPallet=ref<WarehousePallet>();
 async function openDetail(p:WarehousePallet){detailPallet.value=rackData.value.pallets.find(row=>row.id===p.id)??p;await nextTick();detailDialog.value?.showModal()}
 const hasFilters=computed(()=>Boolean(filters.value.query||filters.value.row||areaId.value||filters.value.finished!==undefined));
+const hasScopeFilters=computed(()=>Boolean(filters.value.row||areaId.value||filters.value.lane||filters.value.kind||filters.value.finished!==undefined));
+const boardFilterLabel=computed(()=>{
+  const area=selectedArea.value;
+  if(area)return `${area.kind==='RACK'?area.name:area.rackRow||area.name}${lane.value?` - ${laneLabels[lane.value]}`:area.kind==='AISLE'?' - 过道':''}`;
+  if(filters.value.lane)return laneLabels[filters.value.lane]||filters.value.lane;
+  if(filters.value.kind==='AISLE')return '过道';
+  return filters.value.row?`${filters.value.row} 排`:'';
+});
 function selectArea(id?:number,l=''){const area=rackData.value.areas.find(a=>a.id===id);if(area)filters.value=selectWarehouseBoardLocation(area,l);else clearLocation()}
 function search(query:string){filters.value=searchWarehouse(filters.value,query)}
-function clearLocation(){filters.value={...filters.value,areaId:undefined,lane:''}}
+function selectBoardLane(value:string){filters.value={...filters.value,areaId:undefined,row:'',kind:value==='AISLE'?'AISLE':'RACK',lane:value==='AISLE'?'':value}}
+function clearLocation(){filters.value={...filters.value,areaId:undefined,row:'',kind:'',lane:''}}
 function clearFilters(){filters.value=emptyWarehouseFilters()}
 function changeScope(scope:Parameters<typeof changeWarehouseScope>[1]){filters.value=changeWarehouseScope(filters.value,scope)}
 async function load(){
@@ -74,17 +83,18 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 </script>
 <template>
   <div class="page wide warehouse-page">
-    <div class="warehouse-heading"><AiAssistant :scope="filters"/><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div>
+    <div class="warehouse-heading"><AiAssistant :scope="filters"/><div class="warehouse-brand"><strong>TIRI 仓库</strong><span>货位与托盘实时看板</span></div><button class="btn btn-primary" :disabled="loading||busy||!racks.length" @click="openForm()">＋ 录入托盘</button></div>
     <p v-if="message" class="error-text" role="alert">{{message}} <button class="btn btn-secondary" :disabled="loading" @click="load">重试</button></p>
     <p v-if="notice" class="notice" role="status">{{notice}}<button aria-label="关闭提示" @click="notice=''">×</button></p>
     <section class="stock-results" aria-labelledby="stock-list-title" :aria-busy="loading">
       <div class="stock-filters card">
-        <div class="field search-field"><label for="warehouse-search">查找物料或托盘</label><input id="warehouse-search" :value="filters.query" @input="search(($event.target as HTMLInputElement).value)" name="warehouse-search" autocomplete="off" :spellcheck="false" class="input" type="search" placeholder="产品、物料批次、BATCH、生产编号、SKU 或货位…"></div>
+        <div class="field search-field"><label for="warehouse-search">查找物料或托盘</label><div class="search-control"><input id="warehouse-search" :value="filters.query" @input="search(($event.target as HTMLInputElement).value)" name="warehouse-search" autocomplete="off" :spellcheck="false" class="input" type="search" placeholder="产品、物料批次、BATCH、生产编号、SKU 或货位…"><button v-if="filters.query" class="search-clear" type="button" aria-label="清空搜索" @click="search('')">×</button></div></div>
         <div class="field"><label for="warehouse-row">排号</label><select id="warehouse-row" name="warehouse-row" class="select" :value="filters.row" @change="changeScope({row:($event.target as HTMLSelectElement).value})"><option value="">全部排号</option><option v-for="rack in racks" :key="rack.id" :value="rack.name">{{rack.name}} 排</option></select></div>
         <div class="field"><label for="warehouse-material-kind">物料类型</label><select id="warehouse-material-kind" class="select" v-model="filters.finished"><option :value="undefined">全部类型</option><option :value="true">成品</option><option :value="false">非成品</option></select></div>
+        <button v-if="hasScopeFilters" class="reset-filters" type="button" @click="clearFilters">重置筛选</button>
       </div>
     </section>
-    <WarehouseLocationBoard :data="rackData" :filters="filters" :loading="loading" @select="selectArea" @clear="clearLocation"/>
+    <WarehouseLocationBoard :data="rackData" :filters="filters" :loading="loading" @select="selectArea" @select-lane="selectBoardLane" @clear="clearLocation"/>
     <section aria-labelledby="stock-list-title" :aria-busy="loading">
       <div v-if="hasFilters" class="active-filters" aria-label="当前筛选条件">
         <button v-if="filters.query" @click="filters.query=''" :aria-label="`清除关键词 ${filters.query}`">关键词：{{filters.query}} ×</button>
@@ -93,7 +103,7 @@ onMounted(async()=>{await load();await openLinkedPallet()});
         <button v-if="filters.finished!==undefined" @click="filters.finished=undefined">{{filters.finished?'成品':'非成品'}} ×</button>
         <button class="clear-filters" @click="clearFilters">清除全部筛选</button>
       </div>
-      <div class="results-heading"><h2 id="stock-list-title">{{viewMode==='pallet'?'托盘明细':'物料汇总'}} <span role="status">{{loaded?(viewMode==='pallet'?`找到 ${visible.length} 托`:`当前范围 ${materials.length} 种物料`):'等待读取'}}</span></h2><div class="view-switch" role="group" aria-label="查看方式"><button :aria-pressed="viewMode==='pallet'" @click="viewMode='pallet'">按托盘查看</button><button :aria-pressed="viewMode==='material'" @click="viewMode='material'">按物料汇总</button></div></div>
+      <div class="results-heading"><div class="results-title"><h2 id="stock-list-title">{{viewMode==='pallet'?'托盘明细':'物料汇总'}} <span role="status">{{loaded?(viewMode==='pallet'?`找到 ${visible.length} 托`:`当前范围 ${materials.length} 种物料`):'等待读取'}}</span></h2><button v-if="boardFilterLabel" class="location-filter-chip" type="button" :aria-label="`取消筛选 ${boardFilterLabel}`" @click="clearLocation">已筛选：{{boardFilterLabel}} <span aria-hidden="true">×</span></button></div><div class="view-switch" role="group" aria-label="查看方式"><button :aria-pressed="viewMode==='pallet'" @click="viewMode='pallet'">按托盘查看</button><button :aria-pressed="viewMode==='material'" @click="viewMode='material'">按物料汇总</button></div></div>
       <p v-if="loading&&!loaded" class="card empty" role="status">正在读取托盘…</p>
       <div v-else-if="!loaded" class="card empty"><strong>暂时无法读取仓库数据</strong><p>请检查网络后重试。</p><button class="btn btn-secondary" :disabled="loading" @click="load">重新加载</button></div>
       <div v-else-if="viewMode==='pallet'?!visible.length:!materials.length" class="card empty"><strong>{{hasFilters?'当前条件下没有托盘':'仓库还没有录入托盘'}}</strong><p>{{hasFilters?'该货位可能尚未录入，或托盘不符合其他筛选条件。':'可直接录入第一个托盘。'}}</p><button v-if="hasFilters" class="btn btn-secondary" @click="clearFilters">清除全部筛选</button></div>
@@ -145,16 +155,33 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 
 <style scoped>
 .warehouse-page{max-width:1560px;width:100%;padding-inline:28px;box-sizing:border-box}
-.warehouse-heading{justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.warehouse-heading{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;margin-bottom:18px}
 .warehouse-heading>.btn{min-height:46px;border-radius:9px;padding:11px 20px;font-size:14px;white-space:nowrap}
-.warehouse-heading :deep(.ai-launch button){min-height:46px;border-radius:9px;padding:11px 24px;font-size:15px}
+.warehouse-heading>.btn:last-child{justify-self:end}
+.warehouse-heading :deep(.ai-launch){margin:0}
+.warehouse-heading :deep(.ai-launch button){min-height:42px;border:1px solid #d5e0e7;border-radius:9px;padding:9px 16px;background:#fff;color:#174a68;box-shadow:0 1px 2px #17364b08;font-size:14px;font-weight:650}
+.warehouse-heading :deep(.ai-launch button:hover){background:#f4f8fa;border-color:#b9cbd6}
+.warehouse-brand{display:grid;justify-items:center;gap:3px;text-align:center;white-space:nowrap}
+.warehouse-brand strong{color:#0f2942;font-size:21px;font-weight:750;letter-spacing:1px;line-height:1.2}
+.warehouse-brand span{color:#64748b;font-size:12px;line-height:1.3}
 .stock-results{margin-top:0;margin-bottom:20px}
-.stock-filters{grid-template-columns:minmax(0,1fr) 180px 180px;gap:18px;padding:18px 20px;border-color:#dce5eb;border-radius:12px;box-shadow:0 2px 8px #17364b05}
+.stock-filters{grid-template-columns:minmax(0,1fr) 180px 180px auto;gap:18px;padding:18px 20px;border-color:#dce5eb;border-radius:12px;box-shadow:0 2px 8px #17364b05}
 .stock-filters .field{min-width:0}
 .stock-filters label{display:block;margin-bottom:7px;color:#4d626f;font-size:12px;font-weight:650}
 .stock-filters .input,.stock-filters .select{min-height:46px;height:46px;box-sizing:border-box;border-radius:8px;font-size:14px;width:100%}
+.search-control{position:relative}
+.search-control .input{padding-right:42px}
+.search-control input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none}
+.search-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:6px;background:transparent;color:#718391;font-size:24px;line-height:1;cursor:pointer}
+.search-clear:hover{background:#edf3f6;color:#174a68}
+.reset-filters{min-height:42px;padding:8px 10px;border:1px solid #dce5eb;border-radius:7px;background:#fff;color:#496577;font-size:12px;white-space:nowrap;cursor:pointer}
+.reset-filters:hover{background:#f3f7f9;border-color:#bdcdd7}
 .search-field{grid-column:auto}
 .results-heading{margin:24px 0 18px;gap:16px}
+.results-title{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.location-filter-chip{min-height:30px;padding:5px 9px;border:1px solid #cbdce5;border-radius:999px;background:#eaf2f6;color:#174a68;font-size:11px;cursor:pointer}
+.location-filter-chip span{padding-left:5px;font-size:15px;vertical-align:-1px}
+.location-filter-chip:hover{background:#dcebf2;border-color:#a8c3d2}
 .results-heading h2{font-size:17px;line-height:1.5}
 .results-heading h2 span{font-size:12px;color:#607582}
 .view-switch{border-radius:8px}
@@ -167,6 +194,7 @@ onMounted(async()=>{await load();await openLinkedPallet()});
 .pallet-column>h3 span{font-size:12px;color:#667d8b;font-variant-numeric:tabular-nums}
 .pallet-column-list{gap:14px}
 @media(min-width:901px) and (max-width:1199px){.pallet-columns{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:900px){.warehouse-page{padding-inline:20px}.pallet-columns{grid-template-columns:repeat(2,minmax(0,1fr))}.stock-filters{grid-template-columns:minmax(0,1fr) 140px 140px;gap:12px}}
-@media(max-width:650px){.warehouse-page{padding-inline:12px}.warehouse-heading{gap:12px;margin-bottom:14px}.warehouse-heading>.btn{font-size:13px;padding-inline:14px}.stock-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px}.search-field{grid-column:1/-1}.pallet-columns,.pallet-columns:has(>.pallet-column .pallet-column-list:empty){grid-template-columns:minmax(0,1fr)}.pallet-column{padding-top:0;border-top:0}.results-heading{flex-wrap:wrap}.results-heading h2 span{display:inline;margin-left:8px}.pallet-column-list{gap:12px}}
+@media(max-width:900px){.warehouse-page{padding-inline:20px}.pallet-columns{grid-template-columns:repeat(2,minmax(0,1fr))}.stock-filters{grid-template-columns:minmax(0,1fr) 140px 140px auto;gap:12px}}
+@media(max-width:650px){.warehouse-page{padding-inline:12px}.warehouse-heading{gap:8px;margin-bottom:14px}.warehouse-heading>.btn{font-size:12px;padding:9px 10px}.warehouse-heading :deep(.ai-launch button){min-height:40px;padding:8px 10px;font-size:12px}.warehouse-brand{gap:2px}.warehouse-brand strong{font-size:17px;letter-spacing:.6px}.warehouse-brand span{font-size:10px}.stock-filters{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:12px}.stock-filters .search-field{grid-column:1/-1}.reset-filters{grid-column:1/-1;justify-self:start}.pallet-columns,.pallet-columns:has(>.pallet-column .pallet-column-list:empty){grid-template-columns:minmax(0,1fr)}.pallet-column{padding-top:0;border-top:0}.results-heading{flex-wrap:wrap}.results-heading h2 span{display:inline;margin-left:8px}.pallet-column-list{gap:12px}}
+@media(max-width:380px){.warehouse-heading{gap:4px}.warehouse-heading>.btn{font-size:11px;padding:8px 7px}.warehouse-heading :deep(.ai-launch button){font-size:11px;padding-inline:7px}.warehouse-brand strong{font-size:15px;letter-spacing:.4px}.warehouse-brand span{font-size:9px}}
 </style>

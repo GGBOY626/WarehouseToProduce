@@ -48,7 +48,7 @@ const visibleItems=computed(()=>props.collapseItems&&!expanded.value?props.palle
 .item-quantity{max-width:120px;line-height:1.6;text-align:right}
 .item-quantity strong{font-size:18px;line-height:1.4;font-weight:700;letter-spacing:-.02em}
 .item-quantity small{font-size:11px;letter-spacing:0;color:#536e7f}
-.unknown-quantity{font-size:11px;color:#788894;white-space:nowrap;line-height:22px}
+.unknown-quantity{font-size:11px;color:#d97706;white-space:nowrap;line-height:22px}
 .finished-tag{margin-left:3px;padding:1px 5px;line-height:16px;font-size:10px;font-weight:600}
 .item-identity{gap:5px 10px;margin-top:7px;font-size:10px;line-height:1.8;color:#687e8b}
 .item-identity>span{max-width:100%;overflow-wrap:anywhere}
