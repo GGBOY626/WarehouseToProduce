@@ -52,3 +52,31 @@ PDF 使用随应用打包的 `src/main/resources/fonts/DroidSansFallbackFull.ttf
 The backend exposes Spring Boot Actuator health and Prometheus metrics at `/actuator/health` and `/actuator/prometheus`. Each browser API request sends an `X-Trace-Id`; the backend echoes it in the response and includes it in application log levels. If a client omits the header, the backend creates one.
 
 Start the production stack with `docker compose up -d --build`. Grafana is available on `http://localhost:3000` (set `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` in `.env`); the provisioned **Warehouse / Warehouse API and JVM Overview** dashboard refreshes every 15 seconds. Prometheus is available locally on port 9090. Both services bind to loopback by default. Metrics include per-route request counts, latency histograms, status codes, JVM memory, process CPU and active requests.
+
+## 启动项目和实时监控
+
+Prometheus、Grafana 已加入主 `docker-compose.yml`，运行整套项目时会一起启动，数据保存在 `prometheus_data` 和 `grafana_data` 卷中。首次启动先复制 `.env.example` 为 `.env`，至少修改数据库密码、管理员密码和 `GRAFANA_ADMIN_PASSWORD`。
+
+本地（Windows PowerShell，在项目根目录）：
+
+```powershell
+Copy-Item .env.example .env  # 只需首次执行，然后编辑 .env 中的密码
+./scripts/start.ps1
+```
+
+本地（macOS/Linux）：
+
+```bash
+cp .env.example .env  # 只需首次执行，然后编辑 .env 中的密码
+./scripts/start.sh
+```
+
+也可以直接执行 `docker compose up -d --build`。访问 Grafana `http://localhost:3000`，用 `.env` 中的 Grafana 账号登录，在 **Warehouse** 文件夹打开 **Warehouse API and JVM Overview**；Prometheus `http://localhost:9090` 用于检查抓取状态（Status → Targets）。首次启动镜像需要下载，稍等一会儿再看 Prometheus target 是否为 **UP**。
+
+服务器默认只将 Grafana 和 Prometheus 绑定到 `127.0.0.1`，不要为了远程看板直接把它们暴露到公网。服务器部署目录运行 `./scripts/start.sh`；若要从自己的电脑访问，可建立 SSH 隧道：
+
+```bash
+ssh -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 user@your-server
+```
+
+隧道建立后，在本地浏览器打开上述两个 localhost 地址即可。更新部署时同样运行 `./scripts/start.sh`，它会构建并启动完整应用和监控栈。

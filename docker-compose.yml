@@ -70,7 +70,7 @@
   prometheus:
     image: prom/prometheus:v3.8.0
     restart: unless-stopped
-    ports: ["127.0.0.1:9090:9090"]
+    ports: ["${PROMETHEUS_BIND_ADDRESS:-127.0.0.1}:9090:9090"]
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -78,7 +78,7 @@
   grafana:
     image: grafana/grafana:12.3.1
     restart: unless-stopped
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["${GRAFANA_BIND_ADDRESS:-127.0.0.1}:3000:3000"]
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-this-password}
@@ -96,6 +96,4 @@ volumes:
 networks:
   internal:
     driver: bridge
-
-
 
