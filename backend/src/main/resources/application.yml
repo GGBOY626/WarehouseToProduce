@@ -1,4 +1,4 @@
-# 管理员登录；部署时可通过同名环境变量覆盖。
+﻿# 绠＄悊鍛樼櫥褰曪紱閮ㄧ讲鏃跺彲閫氳繃鍚屽悕鐜鍙橀噺瑕嗙洊銆?
 ADMIN_USERNAME: admin
 ADMIN_PASSWORD: admin
 
@@ -34,3 +34,23 @@ app:
   business-zone: ${BUSINESS_TIME_ZONE:Pacific/Auckland}
   upload-dir: ${UPLOAD_DIR:./data/uploads}
   max-photo-bytes: ${MAX_PHOTO_BYTES:5242880}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5,0.95,0.99
+logging:
+  pattern:
+    level: '%5p [traceId=%X{traceId:-}]'
+

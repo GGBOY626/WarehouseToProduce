@@ -1,0 +1,10 @@
+{
+  "title":"Warehouse API and JVM Overview","uid":"warehouse-overview","schemaVersion":39,"version":1,"refresh":"15s","panels":[
+    {"title":"API request rate","type":"timeseries","gridPos":{"h":8,"w":12,"x":0,"y":0},"targets":[{"expr":"sum(rate(http_server_requests_seconds_count{application=\"warehouse-system\",uri!~\"/actuator.*\"}[5m])) by (uri,method,status)","legendFormat":"{{method}} {{uri}} {{status}}"}]},
+    {"title":"API latency p95","type":"timeseries","gridPos":{"h":8,"w":12,"x":12,"y":0},"targets":[{"expr":"histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{application=\"warehouse-system\",uri!~\"/actuator.*\"}[5m])) by (le,uri))","legendFormat":"{{uri}}"}]},
+    {"title":"5xx error rate","type":"timeseries","gridPos":{"h":8,"w":12,"x":0,"y":8},"targets":[{"expr":"sum(rate(http_server_requests_seconds_count{application=\"warehouse-system\",status=~\"5..\"}[5m]))","legendFormat":"5xx"}]},
+    {"title":"JVM memory used","type":"timeseries","gridPos":{"h":8,"w":12,"x":12,"y":8},"targets":[{"expr":"sum(jvm_memory_used_bytes{application=\"warehouse-system\"}) by (area)","legendFormat":"{{area}}"}]},
+    {"title":"Process CPU usage","type":"timeseries","gridPos":{"h":8,"w":12,"x":0,"y":16},"targets":[{"expr":"process_cpu_usage{application=\"warehouse-system\"}","legendFormat":"process"}]},
+    {"title":"Active HTTP requests","type":"timeseries","gridPos":{"h":8,"w":12,"x":12,"y":16},"targets":[{"expr":"http_server_requests_active{application=\"warehouse-system\"}","legendFormat":"active"}]}
+  ]
+}

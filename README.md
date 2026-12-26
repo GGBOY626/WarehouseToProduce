@@ -47,3 +47,8 @@ PDF 使用随应用打包的 `src/main/resources/fonts/DroidSansFallbackFull.ttf
 ## 关键配置
 
 所有敏感配置通过环境变量提供，参考 `.env.example`。不要提交 `.env`、数据库备份或上传图片。
+## Observability
+
+The backend exposes Spring Boot Actuator health and Prometheus metrics at `/actuator/health` and `/actuator/prometheus`. Each browser API request sends an `X-Trace-Id`; the backend echoes it in the response and includes it in application log levels. If a client omits the header, the backend creates one.
+
+Start the production stack with `docker compose up -d --build`. Grafana is available on `http://localhost:3000` (set `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD` in `.env`); the provisioned **Warehouse / Warehouse API and JVM Overview** dashboard refreshes every 15 seconds. Prometheus is available locally on port 9090. Both services bind to loopback by default. Metrics include per-route request counts, latency histograms, status codes, JVM memory, process CPU and active requests.
