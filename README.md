@@ -55,7 +55,7 @@ Start the production stack with `docker compose up -d --build`. Grafana is avail
 
 ## 启动项目和实时监控
 
-Prometheus、Grafana 已加入主 `docker-compose.yml`，运行整套项目时会一起启动，数据保存在 `prometheus_data` 和 `grafana_data` 卷中。首次启动先复制 `.env.example` 为 `.env`，至少修改数据库密码、管理员密码和 `GRAFANA_ADMIN_PASSWORD`。
+Prometheus、Grafana 已加入主 `docker-compose.yml`，运行整套项目时会一起启动，数据保存在 `prometheus_data` 和 `grafana_data` 卷中。线上 HTTPS 配置通过 Nginx 提供 `https://warehouseflow.tech/grafana/` 和 `https://warehouseflow.tech/prometheus/`。首次启动先复制 `.env.example` 为 `.env`，至少修改数据库密码、管理员密码和 `GRAFANA_ADMIN_PASSWORD`。
 
 本地（Windows PowerShell，在项目根目录）：
 
